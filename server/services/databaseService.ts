@@ -11,9 +11,13 @@ function getPool(): pg.Pool {
       dbEnabled = false;
       throw new Error('DATABASE_URL environment variable is not configured');
     }
+    const requiresSsl =
+      process.env.NODE_ENV === 'production' ||
+      databaseUrl.includes('sslmode=require') ||
+      databaseUrl.includes('neon.tech');
     pool = new Pool({
       connectionString: databaseUrl,
-      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+      ssl: requiresSsl ? { rejectUnauthorized: false } : false,
     });
     dbEnabled = true;
   }

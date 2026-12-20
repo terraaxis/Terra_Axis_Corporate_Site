@@ -35,8 +35,9 @@ export function isEmailConfigured(): { configured: boolean; provider: string; re
     return { configured: true, provider };
   }
 
-  if (provider === 'smtp') {
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+  if (provider === 'smtp' || provider === 'brevo') {
+    const host = process.env.SMTP_HOST || (provider === 'brevo' ? 'smtp-relay.brevo.com' : '');
+    if (!host || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
       return { configured: false, provider, reason: 'SMTP credentials are incomplete.' };
     }
     return { configured: true, provider };
@@ -73,8 +74,9 @@ async function sendOnce(email: OutgoingEmail): Promise<void> {
     return;
   }
 
+  const smtpHost = process.env.SMTP_HOST || (status.provider === 'brevo' ? 'smtp-relay.brevo.com' : '');
   const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST!,
+    host: smtpHost,
     port: Number(process.env.SMTP_PORT || 587),
     secure: process.env.SMTP_SECURE === 'true',
     auth: {

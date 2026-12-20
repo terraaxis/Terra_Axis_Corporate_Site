@@ -26,7 +26,7 @@ import { TECHNICAL_SERVICES } from './src/data/services';
 import { initDatabase, saveEnquiry, updateEnquiryStatus } from './server/services/databaseService';
 
 const isProd = process.env.NODE_ENV === 'production';
-const PORT = Number(process.env.PORT || (isProd ? 8080 : 3000));
+const PORT = Number(process.env.PORT || (isProd ? 8080 : 3002));
 const MAX_FILE_BYTES = UPLOAD_LIMITS.maxFileSizeBytes;
 const MAX_UPLOAD_SIZE_MB = Math.round(MAX_FILE_BYTES / (1024 * 1024));
 const MIN_FORM_TIME_MS = 1200;

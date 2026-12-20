@@ -620,8 +620,9 @@ function isEmailConfigured() {
     }
     return { configured: true, provider };
   }
-  if (provider === "smtp") {
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+  if (provider === "smtp" || provider === "brevo") {
+    const host = process.env.SMTP_HOST || (provider === "brevo" ? "smtp-relay.brevo.com" : "");
+    if (!host || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
       return { configured: false, provider, reason: "SMTP credentials are incomplete." };
     }
     return { configured: true, provider };
@@ -653,8 +654,9 @@ async function sendOnce(email) {
     }
     return;
   }
+  const smtpHost = process.env.SMTP_HOST || (status.provider === "brevo" ? "smtp-relay.brevo.com" : "");
   const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
+    host: smtpHost,
     port: Number(process.env.SMTP_PORT || 587),
     secure: process.env.SMTP_SECURE === "true",
     auth: {
@@ -1175,9 +1177,10 @@ function getPool() {
       dbEnabled = false;
       throw new Error("DATABASE_URL environment variable is not configured");
     }
+    const requiresSsl = process.env.NODE_ENV === "production" || databaseUrl.includes("sslmode=require") || databaseUrl.includes("neon.tech");
     pool = new Pool({
       connectionString: databaseUrl,
-      ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false
+      ssl: requiresSsl ? { rejectUnauthorized: false } : false
     });
     dbEnabled = true;
   }
@@ -1242,7 +1245,7 @@ async function updateEnquiryStatus(reference, status, errorMessage = null) {
 
 // server.ts
 var isProd = process.env.NODE_ENV === "production";
-var PORT = Number(process.env.PORT || (isProd ? 8080 : 3e3));
+var PORT = Number(process.env.PORT || (isProd ? 8080 : 3002));
 var MAX_FILE_BYTES = UPLOAD_LIMITS.maxFileSizeBytes;
 var MAX_UPLOAD_SIZE_MB = Math.round(MAX_FILE_BYTES / (1024 * 1024));
 var MIN_FORM_TIME_MS = 1200;

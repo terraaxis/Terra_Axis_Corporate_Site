@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.js",
+    "build": "vite build",
+    "build:server": "vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.js",
     "start": "node dist-server/server.js",
     "test": "tsx --test src/utils/quotationRules.test.ts server/utils/serverLogic.test.ts server/utils/fileValidator.test.ts server/services/databaseService.test.ts server/validations/enquiry.test.ts",
     "preview": "vite preview",
@@ -20,6 +21,7 @@
     "@types/multer": "^2.3.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@vercel/node": "^4.0.0",
     "@vitejs/plugin-react": "^6.1.1",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
