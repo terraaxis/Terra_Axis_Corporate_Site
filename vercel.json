@@ -15,22 +15,5 @@
       "src": "/(.*)",
       "dest": "/dist/$1"
     }
-  ],
-  "env": {
-    "DATABASE_URL": "@database-url",
-    "EMAIL_PROVIDER": "@email-provider",
-    "RESEND_API_KEY": "@resend-api-key",
-    "SMTP_HOST": "@smtp-host",
-    "SMTP_PORT": "@smtp-port",
-    "SMTP_SECURE": "@smtp-secure",
-    "SMTP_USER": "@smtp-user",
-    "SMTP_PASS": "@smtp-pass",
-    "EMAIL_FROM": "@email-from",
-    "ENQUIRY_RECIPIENT": "@enquiry-recipient",
-    "RATE_LIMIT_WINDOW_MS": "@rate-limit-window-ms",
-    "RATE_LIMIT_MAX": "@rate-limit-max",
-    "MAX_UPLOAD_SIZE_MB": "@max-upload-size-mb",
-    "SITE_URL": "@site-url",
-    "ALLOWED_ORIGINS": "@allowed-origins"
-  }
+  ]
 }
