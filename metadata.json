@@ -1,0 +1,6 @@
+{
+  "name": "Terra Axis Group",
+  "description": "Terra Axis Group provides international mineral and commodity supply, sourcing on demand and professional technical services across the UAE and Oman.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

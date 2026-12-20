@@ -1,0 +1,100 @@
+import {
+  Building2,
+  Cog,
+  Columns3,
+  Droplet,
+  Droplets,
+  Fan,
+  Flame,
+  Grid3x3,
+  Hammer,
+  Hexagon,
+  Layers,
+  Lightbulb,
+  Mountain,
+  PackageSearch,
+  PaintRoller,
+  PanelTop,
+  PenTool,
+  Plane,
+  ScrollText,
+  Ship,
+  Sparkles,
+  Sprout,
+  Truck,
+  Wind,
+  Wrench,
+  Zap,
+  Globe2,
+  ShieldCheck,
+  Compass,
+  Clock,
+  SlidersHorizontal,
+  Users,
+  ClipboardCheck,
+  Package,
+  Factory,
+  Container,
+  Warehouse,
+  FileSearch,
+  MapPin,
+} from 'lucide-react';
+
+const ICON_MAP = {
+  building2: Building2,
+  cog: Cog,
+  columns3: Columns3,
+  droplet: Droplet,
+  droplets: Droplets,
+  fan: Fan,
+  flame: Flame,
+  grid3x3: Grid3x3,
+  hammer: Hammer,
+  hexagon: Hexagon,
+  layers: Layers,
+  lightbulb: Lightbulb,
+  mountain: Mountain,
+  packageSearch: PackageSearch,
+  paintRoller: PaintRoller,
+  panelTop: PanelTop,
+  penTool: PenTool,
+  plane: Plane,
+  scrollText: ScrollText,
+  ship: Ship,
+  sparkles: Sparkles,
+  sprout: Sprout,
+  truck: Truck,
+  wind: Wind,
+  wrench: Wrench,
+  zap: Zap,
+  globe2: Globe2,
+  shieldCheck: ShieldCheck,
+  compass: Compass,
+  clock: Clock,
+  slidersHorizontal: SlidersHorizontal,
+  users: Users,
+  clipboardCheck: ClipboardCheck,
+  package: Package,
+  factory: Factory,
+  container: Container,
+  warehouse: Warehouse,
+  fileSearch: FileSearch,
+  mapPin: MapPin,
+} as const;
+
+export type IconName = keyof typeof ICON_MAP;
+
+interface DynamicIconProps {
+  name: string;
+  className?: string;
+  strokeWidth?: number;
+}
+
+export function DynamicIcon({
+  name,
+  className = 'h-5 w-5',
+  strokeWidth = 1.75,
+}: DynamicIconProps) {
+  const Icon = ICON_MAP[name as IconName] ?? Globe2;
+  return <Icon className={className} strokeWidth={strokeWidth} aria-hidden="true" />;
+}

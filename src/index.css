@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-primary: #004e54;
+  --color-brand-primary-dark: #003539;
+  --color-brand-primary-tint: #eaf2f2;
+  --color-brand-primary-soft: #f2f6f6;
+  --color-brand-gold: #c89211;
+  --color-brand-gold-dark: #946809;
+  --color-brand-gold-tint: #f8f3e6;
+  --color-ink: #172227;
+  --color-slate-body: #465359;
+  --color-line: #e1e6e8;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f6f8f7;
+
+  --font-display: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: "Public Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --brand-green: #004e54;
+  --brand-green-dark: #003539;
+  --brand-green-tint: #eaf2f2;
+  --brand-gold: #c89211;
+  --brand-gold-dark: #946809;
+  --ink: #172227;
+  --slate: #465359;
+  --line: #e1e6e8;
+  --surface: #ffffff;
+  --surface-alt: #f6f8f7;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-body);
+  color: var(--ink);
+  background-color: var(--surface);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp subtle gold architectural line motif */
+.gold-rule {
+  height: 2px;
+  width: 3rem;
+  background-color: var(--brand-gold);
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background-color: var(--brand-green);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
