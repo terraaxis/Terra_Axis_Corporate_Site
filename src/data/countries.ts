@@ -88,7 +88,7 @@ export const OPERATIONAL_MARKETS: OperationalMarket[] = [
     ],
     mapX: 568,
     mapY: 332,
-    disclaimer: 'Sourcing and trading market only — no group office in South Africa.',
+    // disclaimer: 'Sourcing and trading market only — no group office in South Africa.',
   },
 ];
 
