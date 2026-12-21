@@ -1,4 +1,4 @@
-import { GENERATED_MEDIA } from '../config/company';
+import { GENERATED_MEDIA } from '../config/company.js';
 
 export type ProductCategory =
   | 'Minerals'
