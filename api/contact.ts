@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { handleFormEndpoint } from './lib/endpointHandler';
+import { handleFormEndpoint } from './lib/endpointHandler.js';
 
 export const config = {
   api: {

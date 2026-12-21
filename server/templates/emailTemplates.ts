@@ -1,5 +1,5 @@
-import { escapeHtml, getDubaiTimestampLabel } from '../utils/reference';
-import { ContactPayload, QuotationPayload } from '../validations/enquiry';
+import { escapeHtml, getDubaiTimestampLabel } from '../utils/reference.js';
+import { ContactPayload, QuotationPayload } from '../validations/enquiry.js';
 
 const ENTITY_LABELS: Record<string, string> = {
   'global-resources': 'Terra Axis Global Resources (UAE)',

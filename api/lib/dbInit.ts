@@ -1,4 +1,4 @@
-import { initDatabase } from '../../server/services/databaseService';
+import { initDatabase } from '../../server/services/databaseService.js';
 
 let initPromise: Promise<void> | null = null;
 

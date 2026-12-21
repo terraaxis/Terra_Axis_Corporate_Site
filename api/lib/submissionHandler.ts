@@ -1,19 +1,19 @@
-import { contactPayloadSchema, quotationPayloadSchema } from '../../server/validations/enquiry';
-import { generateReference } from '../../server/utils/reference';
+import { contactPayloadSchema, quotationPayloadSchema } from '../../server/validations/enquiry.js';
+import { generateReference } from '../../server/utils/reference.js';
 import {
   MAX_FILES,
   MAX_TOTAL_BYTES,
   sanitizeAttachmentFilename,
   validateServerUploadedFile,
-} from '../../server/utils/fileValidator';
-import { UPLOAD_LIMITS } from '../../src/data/quotationOptions';
-import { isEmailConfigured, sendSubmissionEmails } from '../../server/services/emailService';
+} from '../../server/utils/fileValidator.js';
+import { UPLOAD_LIMITS } from '../../src/data/quotationOptions.js';
+import { isEmailConfigured, sendSubmissionEmails } from '../../server/services/emailService.js';
 import {
   buildAcknowledgementEmail,
   buildInternalContactEmail,
   buildInternalQuotationEmail,
-} from '../../server/templates/emailTemplates';
-import { saveEnquiry, updateEnquiryStatus } from '../../server/services/databaseService';
+} from '../../server/templates/emailTemplates.js';
+import { saveEnquiry, updateEnquiryStatus } from '../../server/services/databaseService.js';
 
 const MAX_FILE_BYTES = UPLOAD_LIMITS.maxFileSizeBytes;
 const MAX_UPLOAD_SIZE_MB = Math.round(MAX_FILE_BYTES / (1024 * 1024));

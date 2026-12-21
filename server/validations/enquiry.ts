@@ -3,7 +3,7 @@ import {
   CONTACT_ENQUIRY_TYPES,
   CONTACT_METHODS,
   REQUIREMENT_TYPES,
-} from '../../src/data/quotationOptions';
+} from '../../src/data/quotationOptions.js';
 
 const requirementTypeValues = REQUIREMENT_TYPES.map((r) => r.id) as [
   'minerals',

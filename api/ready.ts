@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { isEmailConfigured } from '../server/services/emailService';
-import { applyApiHeaders } from './lib/middleware';
+import { isEmailConfigured } from '../server/services/emailService.js';
+import { applyApiHeaders } from './lib/middleware.js';
 
 export default function handler(req: VercelRequest, res: VercelResponse) {
   if (applyApiHeaders(req, res)) return;

@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import multer from 'multer';
-import { ensureDatabaseInitialized } from './dbInit';
-import { applyApiHeaders } from './middleware';
-import { handleSubmission } from './submissionHandler';
-import { UPLOAD_LIMITS } from '../../src/data/quotationOptions';
+import { ensureDatabaseInitialized } from './dbInit.js';
+import { applyApiHeaders } from './middleware.js';
+import { handleSubmission } from './submissionHandler.js';
+import { UPLOAD_LIMITS } from '../../src/data/quotationOptions.js';
 
 const MAX_FILE_BYTES = UPLOAD_LIMITS.maxFileSizeBytes;
 const MAX_UPLOAD_SIZE_MB = Math.round(MAX_FILE_BYTES / (1024 * 1024));
