@@ -4,7 +4,6 @@ import {
   CONTACT_METHODS,
   REQUIREMENT_TYPES,
 } from '../../src/data/quotationOptions';
-import { PRODUCT_BY_SLUG } from '../../src/data/products';
 
 const requirementTypeValues = REQUIREMENT_TYPES.map((r) => r.id) as [
   'minerals',
@@ -16,111 +15,36 @@ const requirementTypeValues = REQUIREMENT_TYPES.map((r) => r.id) as [
 const contactMethodValues = [...CONTACT_METHODS] as [string, ...string[]];
 const contactEnquiryValues = [...CONTACT_ENQUIRY_TYPES] as [string, ...string[]];
 
-export const contactPayloadSchema = z
-  .strictObject({
-    fullName: z.string().trim().min(2).max(120),
-    companyName: z.string().trim().max(150).optional().default(''),
-    email: z.string().trim().email().max(180),
-    dialCode: z.string().trim().min(1).max(10),
-    mobile: z.string().trim().min(5).max(30),
-    country: z.string().trim().min(2).max(100),
-    businessEntity: z.enum(['global-resources', 'gulf-minerals', 'technical-services', 'group']),
-    enquiryType: z.enum(contactEnquiryValues),
-    subject: z.string().trim().min(2).max(180),
-    message: z.string().trim().min(5).max(4000),
-    privacyConsent: z.literal(true),
-    website: z.string().max(0).optional().default(''), // Honeypot must be empty
-    formStartedAt: z.number().finite(),
-  })
-  .superRefine((data, ctx) => {
-    const { businessEntity, enquiryType, formStartedAt } = data;
+export const contactPayloadSchema = z.strictObject({
+  fullName: z.string().trim().min(2).max(120),
+  companyName: z.string().trim().max(150).optional().default(''),
+  email: z.string().trim().email().max(180),
+  dialCode: z.string().trim().min(1).max(10),
+  mobile: z.string().trim().min(5).max(30),
+  country: z.string().trim().min(2).max(100),
+  businessEntity: z.enum(['global-resources', 'gulf-minerals', 'technical-services', 'group']),
+  enquiryType: z.enum(contactEnquiryValues),
+  subject: z.string().trim().min(2).max(180),
+  message: z.string().trim().min(5).max(4000),
+  privacyConsent: z.literal(true),
+  website: z.string().max(0).optional().default(''), // Honeypot must be empty
+  formStartedAt: z.number().finite(),
+});
 
-    const technicalServiceEnquiries = ['Technical Services', 'General Enquiry'];
-    const mineralEnquiries = [
-      'Mineral and Commodity Trading',
-      'General Enquiry',
-      'Supplier Registration Enquiry',
-      'Existing Order Enquiry',
-    ];
-
-    if (businessEntity === 'technical-services' && !technicalServiceEnquiries.includes(enquiryType)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['businessEntity'],
-        message: 'Terra Axis Technical Services is only appropriate for technical service enquiries.',
-      });
-    }
-
-    if (businessEntity === 'gulf-minerals' && !mineralEnquiries.includes(enquiryType)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['businessEntity'],
-        message: 'Gulf Minerals is only appropriate for mineral and commodity trading enquiries.',
-      });
-    }
-
-    if (businessEntity === 'global-resources' && enquiryType === 'Technical Services') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['businessEntity'],
-        message: 'Terra Axis Global Resources is not appropriate for technical service enquiries.',
-      });
-    }
-
-    const now = Date.now();
-    const minTimestamp = 1577836800000; // 2020-01-01
-    const maxAgeMs = 24 * 60 * 60 * 1000; // 24 hours
-
-    if (formStartedAt < minTimestamp) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['formStartedAt'],
-        message: 'Invalid form timestamp.',
-      });
-    }
-
-    if (formStartedAt > now) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['formStartedAt'],
-        message: 'Invalid form timestamp.',
-      });
-    }
-
-    if (now - formStartedAt > maxAgeMs) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['formStartedAt'],
-        message: 'Form has expired. Please refresh and try again.',
-      });
-    }
-  });
-
-const mineralLineSchema = z
-  .strictObject({
-    productSlug: z.string().trim().min(1).max(80),
-    productName: z.string().trim().min(1).max(120),
-    customProductName: z.string().trim().max(120).optional().default(''),
-    grade: z.string().trim().max(100),
-    gradeNotes: z.string().trim().max(500).optional().default(''),
-    quantity: z.number().finite().positive().max(100000000),
-    unit: z.string().trim().max(60),
-    packaging: z.string().trim().max(60),
-    purchaseFrequency: z.string().trim().max(60),
-    deliveryTimeline: z.string().trim().max(60),
-    deliveryDate: z.string().trim().max(40).optional().default(''),
-    certificates: z.string().trim().max(60),
-  })
-  .superRefine((data, ctx) => {
-    const normalizedSlug = data.productSlug.trim().toLowerCase();
-    if (!PRODUCT_BY_SLUG[normalizedSlug]) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['productSlug'],
-        message: 'Invalid product selected.',
-      });
-    }
-  });
+const mineralLineSchema = z.strictObject({
+  productSlug: z.string().trim().min(1).max(80),
+  productName: z.string().trim().min(1).max(120),
+  customProductName: z.string().trim().max(120).optional().default(''),
+  grade: z.string().trim().max(100),
+  gradeNotes: z.string().trim().max(500).optional().default(''),
+  quantity: z.number().finite().positive().max(100000000),
+  unit: z.string().trim().max(60),
+  packaging: z.string().trim().max(60),
+  purchaseFrequency: z.string().trim().max(60),
+  deliveryTimeline: z.string().trim().max(60),
+  deliveryDate: z.string().trim().max(40).optional().default(''),
+  certificates: z.string().trim().max(60),
+});
 
 const chinaLineSchema = z.strictObject({
   productName: z.string().trim().min(1).max(180),
@@ -246,34 +170,6 @@ export const quotationPayloadSchema = z
     }
     if (data.requirementType === 'other' && !data.other) {
       ctx.addIssue({ code: 'custom', path: ['other'], message: 'Requirement details are required.' });
-    }
-
-    const now = Date.now();
-    const minTimestamp = 1577836800000; // 2020-01-01
-    const maxAgeMs = 24 * 60 * 60 * 1000; // 24 hours
-
-    if (data.formStartedAt < minTimestamp) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['formStartedAt'],
-        message: 'Invalid form timestamp.',
-      });
-    }
-
-    if (data.formStartedAt > now) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['formStartedAt'],
-        message: 'Invalid form timestamp.',
-      });
-    }
-
-    if (now - data.formStartedAt > maxAgeMs) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['formStartedAt'],
-        message: 'Form has expired. Please refresh and try again.',
-      });
     }
   });
 

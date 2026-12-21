@@ -14,8 +14,7 @@ import {
   sanitizeAttachmentFilename,
   validateServerUploadedFile,
 } from './server/utils/fileValidator';
-import { UPLOAD_LIMITS } from './src/data/quotationOptions';
-import { isEmailConfigured, sendWithRetry } from './server/services/emailService';
+import { isEmailConfigured, sendSubmissionEmails } from './server/services/emailService';
 import {
   buildAcknowledgementEmail,
   buildInternalContactEmail,
@@ -23,12 +22,11 @@ import {
 } from './server/templates/emailTemplates';
 import { PRODUCTS } from './src/data/products';
 import { TECHNICAL_SERVICES } from './src/data/services';
-import { initDatabase, saveEnquiry, updateEnquiryStatus } from './server/services/databaseService';
 
 const isProd = process.env.NODE_ENV === 'production';
-const PORT = Number(process.env.PORT || (isProd ? 8080 : 3002));
-const MAX_FILE_BYTES = UPLOAD_LIMITS.maxFileSizeBytes;
-const MAX_UPLOAD_SIZE_MB = Math.round(MAX_FILE_BYTES / (1024 * 1024));
+const PORT = Number(process.env.PORT || (isProd ? 8080 : 3000));
+const MAX_UPLOAD_SIZE_MB = Number(process.env.MAX_UPLOAD_SIZE_MB || 10);
+const MAX_FILE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
 const MIN_FORM_TIME_MS = 1200;
 
 const app = express();
@@ -283,57 +281,69 @@ function handleMultipartSubmission(kind: 'contact' | 'quotation') {
       const recipient = process.env.ENQUIRY_RECIPIENT!;
       const fileNames = safeAttachments.map((a) => a.filename);
 
-      try {
-        await saveEnquiry(reference, kind, rawPayload);
-      } catch (dbError) {
-        logStructured({
-          route: req.path,
+      // Step 2: Send internal email & customer acknowledgement concurrently
+      let internalEmail;
+      let ackEmail;
+
+      if (kind === 'contact') {
+        const data = parsed.data as ReturnType<typeof contactPayloadSchema.parse>;
+        const internal = buildInternalContactEmail(reference, data, fileNames);
+        const ack = buildAcknowledgementEmail({
           reference,
-          status: 500,
-          durationMs: Date.now() - start,
-          note: 'database-save-failed',
+          customerName: data.fullName,
+          summary: `${data.enquiryType} — ${data.subject}`,
+          isGulfMinerals: data.businessEntity === 'gulf-minerals',
         });
-        return res.status(500).json({
-          ok: false,
-          code: 'DATABASE_ERROR',
-          message: 'Unable to save your enquiry. Please try again or contact us directly.',
+        internalEmail = {
+          to: recipient,
+          replyTo: data.email,
+          subject: internal.subject,
+          html: internal.html,
+          text: internal.text,
+          attachments: safeAttachments,
+        };
+        ackEmail = {
+          to: data.email,
+          replyTo: recipient,
+          subject: ack.subject,
+          html: ack.html,
+          text: ack.text,
+        };
+      } else {
+        const data = parsed.data as ReturnType<typeof quotationPayloadSchema.parse>;
+        const internal = buildInternalQuotationEmail(reference, data, fileNames);
+        const ack = buildAcknowledgementEmail({
+          reference,
+          customerName: data.customer.fullName,
+          summary: `Quotation request (${data.requirementType})`,
+          isGulfMinerals: data.minerals?.entity === 'gulf-minerals',
         });
+        internalEmail = {
+          to: recipient,
+          replyTo: data.customer.email,
+          subject: internal.subject,
+          html: internal.html,
+          text: internal.text,
+          attachments: safeAttachments,
+        };
+        ackEmail = {
+          to: data.customer.email,
+          replyTo: recipient,
+          subject: ack.subject,
+          html: ack.html,
+          text: ack.text,
+        };
       }
 
-      // Step 2: Send internal email with 3-attempt exponential backoff
-      try {
-        if (kind === 'contact') {
-          const data = parsed.data as ReturnType<typeof contactPayloadSchema.parse>;
-          const internal = buildInternalContactEmail(reference, data, fileNames);
-          await sendWithRetry({
-            to: recipient,
-            replyTo: data.email,
-            subject: internal.subject,
-            html: internal.html,
-            text: internal.text,
-            attachments: safeAttachments,
-          });
-        } else {
-          const data = parsed.data as ReturnType<typeof quotationPayloadSchema.parse>;
-          const internal = buildInternalQuotationEmail(reference, data, fileNames);
-          await sendWithRetry({
-            to: recipient,
-            replyTo: data.customer.email,
-            subject: internal.subject,
-            html: internal.html,
-            text: internal.text,
-            attachments: safeAttachments,
-          });
-        }
-        await updateEnquiryStatus(reference, 'sent');
-      } catch {
-        await updateEnquiryStatus(reference, 'failed', 'Email delivery failed');
+      const delivery = await sendSubmissionEmails(internalEmail, ackEmail);
+
+      if (!delivery.internalSent) {
         logStructured({
           route: req.path,
           reference,
           status: 502,
           durationMs: Date.now() - start,
-          note: 'internal-email-failed',
+          note: `internal-email-failed: ${delivery.internalError || 'unknown'}`,
         });
         return res.status(502).json({
           ok: false,
@@ -343,48 +353,7 @@ function handleMultipartSubmission(kind: 'contact' | 'quotation') {
         });
       }
 
-      // Step 4: Send customer acknowledgement (failure MUST NOT create a second internal email)
-      let ackSent = true;
-      try {
-        if (kind === 'contact') {
-          const data = parsed.data as ReturnType<typeof contactPayloadSchema.parse>;
-          const ack = buildAcknowledgementEmail({
-            reference,
-            customerName: data.fullName,
-            summary: `${data.enquiryType} — ${data.subject}`,
-            isGulfMinerals: data.businessEntity === 'gulf-minerals',
-          });
-          await sendWithRetry(
-            {
-              to: data.email,
-              subject: ack.subject,
-              html: ack.html,
-              text: ack.text,
-            },
-            2
-          );
-        } else {
-          const data = parsed.data as ReturnType<typeof quotationPayloadSchema.parse>;
-          const ack = buildAcknowledgementEmail({
-            reference,
-            customerName: data.customer.fullName,
-            summary: `Quotation request (${data.requirementType})`,
-            isGulfMinerals: data.minerals?.entity === 'gulf-minerals',
-          });
-          await sendWithRetry(
-            {
-              to: data.customer.email,
-              subject: ack.subject,
-              html: ack.html,
-              text: ack.text,
-            },
-            2
-          );
-        }
-      } catch {
-        ackSent = false;
-      }
-
+      const ackSent = delivery.ackSent;
       const body = { ok: true, reference, ackSent };
       if (idemKey) {
         idempotencyStore.set(idemKey, { createdAt: Date.now(), status: 200, body });
@@ -394,7 +363,7 @@ function handleMultipartSubmission(kind: 'contact' | 'quotation') {
         reference,
         status: 200,
         durationMs: Date.now() - start,
-        note: ackSent ? 'ok' : 'ack-failed',
+        note: ackSent ? 'ok' : `ack-failed: ${delivery.ackError || 'unknown'}`,
       });
       return res.status(200).json(body);
     },
@@ -410,6 +379,10 @@ app.get('/robots.txt', (req, res) => {
   res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n`);
 });
 
+app.get('/gulf-minerals', (_req, res) => {
+  res.redirect(301, 'https://gulfminerals.net');
+});
+
 app.get('/sitemap.xml', (req, res) => {
   const siteUrl = (process.env.SITE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
   const staticRoutes = [
@@ -417,7 +390,6 @@ app.get('/sitemap.xml', (req, res) => {
     '/about-us',
     '/businesses',
     '/global-resources',
-    '/gulf-minerals',
     '/technical-services',
     '/china-sourcing',
     '/contact-us',
@@ -452,11 +424,6 @@ const ROUTE_META: Record<string, { title: string; description: string }> = {
     title: 'Our Businesses | Terra Axis Group',
     description:
       'Compare Terra Axis Global Resources (UAE), Gulf Minerals International Trading LLC (Oman) and Terra Axis Technical Services (UAE).',
-  },
-  '/gulf-minerals': {
-    title: 'Gulf Minerals International Trading LLC | Mineral Exporters Sohar Oman',
-    description:
-      'Sohar-based mineral supply and commodity export office in the Sultanate of Oman handling Sulphur, Chrome Ore, Bitumen, Urea, Manganese Ore and Iron Ore enquiries.',
   },
   '/global-resources': {
     title: 'Terra Axis Global Resources | Mineral Trading & Procurement UAE',
@@ -535,8 +502,6 @@ function injectMeta(html: string, routePath: string, origin: string): string {
 }
 
 async function startServer() {
-  initDatabase();
-
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

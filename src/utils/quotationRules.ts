@@ -22,7 +22,8 @@ export function getIncotermsForFreightMode(freightMode: string): string[] {
   const seaAllowed =
     freightMode === 'Sea' ||
     freightMode === 'Supplier Recommendation' ||
-    freightMode === 'Other';
+    freightMode === 'Other' ||
+    freightMode === '';
 
   if (seaAllowed) {
     return [...INCOTERMS_ALL];

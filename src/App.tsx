@@ -17,9 +17,6 @@ const BusinessesPage = lazy(() =>
 const GlobalResourcesPage = lazy(() =>
   import('./pages/GlobalResourcesPage').then((m) => ({ default: m.GlobalResourcesPage }))
 );
-const GulfMineralsPage = lazy(() =>
-  import('./pages/GulfMineralsPage').then((m) => ({ default: m.GulfMineralsPage }))
-);
 const TechnicalServicesPage = lazy(() =>
   import('./pages/TechnicalServicesPage').then((m) => ({
     default: m.TechnicalServicesPage,
@@ -74,18 +71,9 @@ function QuoteModalRouteRedirect() {
 
 function GulfMineralsRedirect() {
   useEffect(() => {
-    window.location.href = 'https://gulfminerals.net';
+    window.location.replace('https://gulfminerals.net');
   }, []);
-
-  return (
-    <div
-      className="flex min-h-[45vh] items-center justify-center px-6 py-16 text-sm text-[#465359]"
-      role="status"
-      aria-live="polite"
-    >
-      Redirecting to Gulf Minerals…
-    </div>
-  );
+  return null;
 }
 
 export default function App() {

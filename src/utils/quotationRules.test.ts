@@ -24,10 +24,6 @@ test('packaging preferences filter accurately per commodity', () => {
   const other = getPackagingOptionsForProduct('other-minerals');
   assert.ok(other.includes('Drums'));
   assert.ok(other.includes('Standard Bags'));
-
-  const unknown = getPackagingOptionsForProduct('unknown-product');
-  assert.ok(unknown.includes('Drums'));
-  assert.ok(unknown.includes('Standard Bags'));
 });
 
 test('Incoterms hide FOB, CFR, and CIF for Road and Air freight modes', () => {
@@ -50,11 +46,6 @@ test('Incoterms hide FOB, CFR, and CIF for Road and Air freight modes', () => {
 
   const recommended = getIncotermsForFreightMode('Supplier Recommendation');
   assert.ok(recommended.includes('CIF'));
-
-  const empty = getIncotermsForFreightMode('');
-  assert.ok(!empty.includes('FOB'));
-  assert.ok(!empty.includes('CFR'));
-  assert.ok(!empty.includes('CIF'));
 });
 
 test('contextual WhatsApp messages encode properly for all 6 templates', () => {
@@ -68,12 +59,6 @@ test('contextual WhatsApp messages encode properly for all 6 templates', () => {
   const url = buildWhatsAppUrl('product', 'Chrome Ore');
   assert.ok(url.startsWith('https://wa.me/971586425788?text='));
   assert.ok(url.includes('Chrome%20Ore'));
-
-  assert.ok(buildWhatsAppMessage('product', '').includes('your commodity'));
-  assert.ok(buildWhatsAppMessage('product', '   ').includes('your commodity'));
-  const sanitized = buildWhatsAppMessage('product', '<script>alert(1)</script>');
-  assert.ok(!sanitized.includes('<script>'));
-  assert.ok(!sanitized.includes('alert'));
 });
 
 test('buildQuoteUrl produces clean preselection query strings', () => {

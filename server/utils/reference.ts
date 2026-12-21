@@ -33,10 +33,9 @@ export function getDubaiTimestampLabel(date = new Date()): string {
 export function generateReference(kind: 'RFQ' | 'ENQ', date = new Date()): string {
   const datePart = getDubaiDateStamp(date);
   let suffix = '';
-  const alphabetLength = UNAMBIGUOUS_ALPHABET.length;
+  const bytes = crypto.randomBytes(6);
   for (let i = 0; i < 6; i += 1) {
-    const randomIndex = crypto.randomInt(0, alphabetLength);
-    suffix += UNAMBIGUOUS_ALPHABET[randomIndex];
+    suffix += UNAMBIGUOUS_ALPHABET[bytes[i] % UNAMBIGUOUS_ALPHABET.length];
   }
   return `TAG-${kind}-${datePart}-${suffix}`;
 }

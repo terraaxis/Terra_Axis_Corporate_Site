@@ -69,12 +69,23 @@ export function Footer() {
               <ul className="mt-4 space-y-4 text-sm">
                 {BUSINESS_ENTITIES.map((biz) => (
                   <li key={biz.id}>
-                    <Link
-                      to={biz.route}
-                      className="block font-medium text-white transition-colors hover:text-[#F3D98B]"
-                    >
-                      {biz.displayName}
-                    </Link>
+                    {biz.route.startsWith('http') ? (
+                      <a
+                        href={biz.route}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block font-medium text-white transition-colors hover:text-[#F3D98B]"
+                      >
+                        {biz.displayName}
+                      </a>
+                    ) : (
+                      <Link
+                        to={biz.route}
+                        className="block font-medium text-white transition-colors hover:text-[#F3D98B]"
+                      >
+                        {biz.displayName}
+                      </Link>
+                    )}
                     <span className="mt-0.5 block text-xs text-[#9BB2B3]">
                       {biz.city}, {biz.flagLabel}
                     </span>
@@ -159,24 +170,29 @@ export function Footer() {
 
       {/* Tier 3: Bottom Legal Bar */}
       <div className="border-t border-white/10 bg-[#001E21]">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 pt-4 pb-20 text-xs text-[#A8BCBD] sm:flex-row sm:px-6 sm:pb-4 sm:pr-40 lg:px-8 lg:pr-44">
-          <p>© {year} Terra Axis Group. All rights reserved.</p>
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-            <Link to="/privacy-policy" className="transition-colors hover:text-white">
-              Privacy Policy
-            </Link>
-            <Link to="/terms-and-conditions" className="transition-colors hover:text-white">
-              Terms and Conditions
-            </Link>
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="inline-flex items-center gap-1.5 font-medium text-[#F3D98B] transition-colors hover:text-white"
-            >
-              <span>Back to Top</span>
-              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 pt-4 pb-20 text-xs text-[#A8BCBD] sm:px-6 sm:pb-4 sm:pr-40 lg:px-8 lg:pr-44">
+          <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+            <p>All rights reserved © {year} Terra Axis Group</p>
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+              <Link to="/privacy-policy" className="transition-colors hover:text-white">
+                Privacy Policy
+              </Link>
+              <Link to="/terms-and-conditions" className="transition-colors hover:text-white">
+                Terms and Conditions
+              </Link>
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="inline-flex items-center gap-1.5 font-medium text-[#F3D98B] transition-colors hover:text-white"
+              >
+                <span>Back to Top</span>
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
+          <p className="text-center text-[11px] sm:text-right">
+            Digital Experience by Azaroth Tech-Hive
+          </p>
         </div>
       </div>
     </footer>

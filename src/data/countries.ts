@@ -70,7 +70,6 @@ export const OPERATIONAL_MARKETS: OperationalMarket[] = [
     ],
     mapX: 815,
     mapY: 158,
-    disclaimer: 'Sourcing and trading market only — no group office in China.',
   },
   {
     id: 'south-africa',

@@ -266,15 +266,21 @@ export function RequestQuotePage({
       }
       if (
         requirementType === 'other' &&
-        (!otherSubject.trim() || !otherDescription.trim())
+        (otherSubject.trim().length < 2 || otherDescription.trim().length < 5)
       ) {
-        return 'Please provide a requirement subject and short description.';
+        return 'Please provide a requirement subject (at least 2 characters) and description (at least 5 characters).';
       }
     }
 
     if (targetStep === 3) {
       if (!fullName.trim() || !email.trim() || !mobile.trim()) {
         return 'Please complete your full name, email address and mobile number.';
+      }
+      if (fullName.trim().length < 2) {
+        return 'Full name must be at least 2 characters.';
+      }
+      if (mobile.trim().length < 5) {
+        return 'Please enter a valid mobile number (at least 5 characters).';
       }
       if (customerType === 'Business' && !companyName.trim()) {
         return 'Company name is required for Business enquiries.';
@@ -676,6 +682,13 @@ export function RequestQuotePage({
                   >
                     <p className="font-semibold">Submission failed ({result.code})</p>
                     <p className="mt-1">{result.message}</p>
+                    {result.fieldErrors && Object.keys(result.fieldErrors).length > 0 && (
+                      <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
+                        {Object.entries(result.fieldErrors).map(([field, msg]) => (
+                          <li key={field}>{msg}</li>
+                        ))}
+                      </ul>
+                    )}
                     <button
                       type="button"
                       onClick={handleSubmit}

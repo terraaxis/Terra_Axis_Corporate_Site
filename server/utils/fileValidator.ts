@@ -1,10 +1,30 @@
 import path from 'node:path';
-import { UPLOAD_LIMITS } from '../../src/data/quotationOptions';
 
-export const ALLOWED_EXTENSIONS = new Set(UPLOAD_LIMITS.allowedExtensions);
-export const ALLOWED_MIME_TYPES = new Set(UPLOAD_LIMITS.allowedMimeTypes);
-export const MAX_FILES = UPLOAD_LIMITS.maxFiles;
-export const MAX_TOTAL_BYTES = UPLOAD_LIMITS.maxTotalBytes;
+export const ALLOWED_EXTENSIONS = new Set([
+  '.pdf',
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+]);
+
+export const ALLOWED_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]);
+
+export const MAX_FILES = 5;
+export const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
 
 export function getSafeExtension(originalName: string): string {
   return path.extname(originalName).toLowerCase();
@@ -73,10 +93,10 @@ export function validateServerUploadedFile(
   maxFileBytes: number
 ): UploadedFileValidation {
   const ext = getSafeExtension(file.originalname);
-  if (!ALLOWED_EXTENSIONS.has(ext as any)) {
+  if (!ALLOWED_EXTENSIONS.has(ext)) {
     return { ok: false, error: `Unsupported file extension: ${ext || 'unknown'}` };
   }
-  if (!ALLOWED_MIME_TYPES.has(file.mimetype as any)) {
+  if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
     return { ok: false, error: `Unsupported file MIME type: ${file.mimetype}` };
   }
   if (file.size > maxFileBytes) {

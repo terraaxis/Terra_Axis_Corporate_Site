@@ -4,7 +4,7 @@ Corporate portfolio and enquiry platform for **Terra Axis Group** (Dubai, UAE), 
 
 ## Quick Commands
 - `npm install` — Install dependencies
-- `npm run dev` — Start full-stack Express + Vite dev server on port 3002
+- `npm run dev` — Start full-stack Express + Vite dev server on port 3000
 - `npm test` — Run frontend & backend unit tests (`node:test`)
 - `npm run lint` — TypeScript check (`tsc --noEmit`)
 - `npm run build` — Build frontend (`dist/`) and Express server (`dist-server/server.js`)

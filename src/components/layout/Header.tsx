@@ -126,16 +126,12 @@ export function Header() {
                     className="h-[2px] w-full bg-[#E5B842]"
                   />
                   <div className="divide-y divide-[#EDF1F2] p-2">
-                    {BUSINESS_ENTITIES.map((biz) =>
-                      biz.externalUrl ? (
-                        <a
-                          key={biz.id}
-                          href={biz.externalUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          role="menuitem"
-                          className="group block border-l-2 border-transparent px-3.5 py-3 transition-colors hover:border-[#004E54] hover:bg-[#F6F8F7] focus-visible:border-[#004E54] focus-visible:bg-[#F6F8F7] focus-visible:outline-none"
-                        >
+                    {BUSINESS_ENTITIES.map((biz) => {
+                      const isExternal = biz.route.startsWith('http');
+                      const className =
+                        'group block border-l-2 border-transparent px-3.5 py-3 transition-colors hover:border-[#004E54] hover:bg-[#F6F8F7] focus-visible:border-[#004E54] focus-visible:bg-[#F6F8F7] focus-visible:outline-none';
+                      const inner = (
+                        <>
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-display text-sm font-bold text-[#172227] group-hover:text-[#004E54]">
                               {biz.displayName}
@@ -147,28 +143,31 @@ export function Header() {
                           <p className="mt-1 text-xs leading-snug text-[#465359]">
                             {biz.oneLineDescription}
                           </p>
+                        </>
+                      );
+                      return isExternal ? (
+                        <a
+                          key={biz.id}
+                          href={biz.route}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          role="menuitem"
+                          onClick={() => setBizOpen(false)}
+                          className={className}
+                        >
+                          {inner}
                         </a>
                       ) : (
                         <Link
                           key={biz.id}
                           to={biz.route}
                           role="menuitem"
-                          className="group block border-l-2 border-transparent px-3.5 py-3 transition-colors hover:border-[#004E54] hover:bg-[#F6F8F7] focus-visible:border-[#004E54] focus-visible:bg-[#F6F8F7] focus-visible:outline-none"
+                          className={className}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-display text-sm font-bold text-[#172227] group-hover:text-[#004E54]">
-                              {biz.displayName}
-                            </span>
-                            <span className="whitespace-nowrap shrink-0 text-[11px] font-bold uppercase tracking-wider text-[#946809]">
-                              {biz.flagLabel}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs leading-snug text-[#465359]">
-                            {biz.oneLineDescription}
-                          </p>
+                          {inner}
                         </Link>
-                      )
-                    )}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -238,15 +237,28 @@ export function Header() {
                 Our Businesses
               </Link>
               <div className="mt-2 flex flex-col gap-1 pl-3 border-l border-[#E5B842]/40">
-                {BUSINESS_ENTITIES.map((biz) => (
-                  <Link
-                    key={biz.id}
-                    to={biz.route}
-                    className="py-2 text-sm text-[#D7E3E3] hover:text-white"
-                  >
-                    {biz.displayName} ({biz.flagLabel})
-                  </Link>
-                ))}
+                {BUSINESS_ENTITIES.map((biz) =>
+                  biz.route.startsWith('http') ? (
+                    <a
+                      key={biz.id}
+                      href={biz.route}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setMobileOpen(false)}
+                      className="py-2 text-sm text-[#D7E3E3] hover:text-white"
+                    >
+                      {biz.displayName} ({biz.flagLabel})
+                    </a>
+                  ) : (
+                    <Link
+                      key={biz.id}
+                      to={biz.route}
+                      className="py-2 text-sm text-[#D7E3E3] hover:text-white"
+                    >
+                      {biz.displayName} ({biz.flagLabel})
+                    </Link>
+                  )
+                )}
               </div>
             </div>
             <Link

@@ -56,15 +56,6 @@ async function submitMultipart(
       };
     }
 
-    if (res.status === 413 && !data) {
-      return {
-        ok: false,
-        code: 'PAYLOAD_TOO_LARGE',
-        message:
-          'The uploaded files exceed the server request size limit. Please upload smaller files or fewer attachments.',
-      };
-    }
-
     return {
       ok: false,
       code: data?.code || `HTTP_${res.status}`,

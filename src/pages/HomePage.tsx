@@ -184,13 +184,25 @@ export function HomePage() {
                   </div>
 
                   <div className="mt-7 flex flex-wrap items-center gap-3.5 border-t border-[#E1E6E8] pt-5">
-                    <Link
-                      to={biz.route}
-                      className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-md bg-[#004E54] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#003539]"
-                    >
-                      <span>Explore Business</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
+                    {biz.route.startsWith('http') ? (
+                      <a
+                        href={biz.route}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-md bg-[#004E54] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#003539]"
+                      >
+                        <span>Explore Business</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <Link
+                        to={biz.route}
+                        className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-md bg-[#004E54] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#003539]"
+                      >
+                        <span>Explore Business</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    )}
                     <Link
                       to={`/request-quote${biz.quoteQuery}`}
                       className="inline-flex min-h-[42px] items-center justify-center whitespace-nowrap rounded-md border border-[#C8CFD3] px-4 py-2 text-sm font-semibold text-[#172227] transition-colors hover:border-[#004E54] hover:text-[#004E54]"

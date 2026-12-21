@@ -65,6 +65,529 @@ var UPLOAD_LIMITS = {
   ]
 };
 
+// server/validations/enquiry.ts
+var requirementTypeValues = REQUIREMENT_TYPES.map((r) => r.id);
+var contactMethodValues = [...CONTACT_METHODS];
+var contactEnquiryValues = [...CONTACT_ENQUIRY_TYPES];
+var contactPayloadSchema = z.strictObject({
+  fullName: z.string().trim().min(2).max(120),
+  companyName: z.string().trim().max(150).optional().default(""),
+  email: z.string().trim().email().max(180),
+  dialCode: z.string().trim().min(1).max(10),
+  mobile: z.string().trim().min(5).max(30),
+  country: z.string().trim().min(2).max(100),
+  businessEntity: z.enum(["global-resources", "gulf-minerals", "technical-services", "group"]),
+  enquiryType: z.enum(contactEnquiryValues),
+  subject: z.string().trim().min(2).max(180),
+  message: z.string().trim().min(5).max(4e3),
+  privacyConsent: z.literal(true),
+  website: z.string().max(0).optional().default(""),
+  // Honeypot must be empty
+  formStartedAt: z.number().finite()
+});
+var mineralLineSchema = z.strictObject({
+  productSlug: z.string().trim().min(1).max(80),
+  productName: z.string().trim().min(1).max(120),
+  customProductName: z.string().trim().max(120).optional().default(""),
+  grade: z.string().trim().max(100),
+  gradeNotes: z.string().trim().max(500).optional().default(""),
+  quantity: z.number().finite().positive().max(1e8),
+  unit: z.string().trim().max(60),
+  packaging: z.string().trim().max(60),
+  purchaseFrequency: z.string().trim().max(60),
+  deliveryTimeline: z.string().trim().max(60),
+  deliveryDate: z.string().trim().max(40).optional().default(""),
+  certificates: z.string().trim().max(60)
+});
+var chinaLineSchema = z.strictObject({
+  productName: z.string().trim().min(1).max(180),
+  quantity: z.union([z.string(), z.number()]),
+  unit: z.string().trim().max(60),
+  preferredBrand: z.string().trim().max(120).optional().default(""),
+  customisation: z.string().trim().max(40),
+  sampleRequired: z.string().trim().max(40),
+  targetBudget: z.string().trim().max(60).optional().default(""),
+  currency: z.string().trim().max(16).optional().default("USD"),
+  referenceUrl: z.string().trim().max(500).refine((v) => !v || /^https?:\/\/.+/i.test(v), "URL must start with http:// or https://").optional().default("")
+});
+var quotationPayloadSchema = z.strictObject({
+  requirementType: z.enum(requirementTypeValues),
+  customer: z.strictObject({
+    customerType: z.enum(["Business", "Individual"]),
+    fullName: z.string().trim().min(2).max(120),
+    companyName: z.string().trim().max(150).optional().default(""),
+    email: z.string().trim().email().max(180),
+    dialCode: z.string().trim().min(1).max(10),
+    mobile: z.string().trim().min(5).max(30),
+    country: z.string().trim().min(2).max(100),
+    city: z.string().trim().max(100).optional().default(""),
+    preferredContactMethod: z.enum(contactMethodValues),
+    remarks: z.string().trim().max(3e3).optional().default(""),
+    privacyConsent: z.literal(true)
+  }),
+  minerals: z.strictObject({
+    entity: z.enum(["global-resources", "gulf-minerals", "recommend"]),
+    lines: z.array(mineralLineSchema).min(1).max(20),
+    shipping: z.strictObject({
+      destinationCountry: z.string().trim().max(100),
+      destinationCity: z.string().trim().max(120).optional().default(""),
+      destinationPort: z.string().trim().max(120).optional().default(""),
+      preferredOrigin: z.string().trim().max(100),
+      preferredFreight: z.string().trim().max(60),
+      preferredIncoterm: z.string().trim().max(40),
+      namedPlace: z.string().trim().max(120).optional().default("")
+    })
+  }).optional(),
+  china: z.strictObject({
+    category: z.string().trim().max(100),
+    lines: z.array(chinaLineSchema).min(1).max(20),
+    delivery: z.strictObject({
+      destinationCountry: z.string().trim().max(100),
+      destinationCity: z.string().trim().max(120).optional().default(""),
+      preferredFreight: z.string().trim().max(60),
+      requiredDate: z.string().trim().max(40).optional().default(""),
+      purchaseFrequency: z.string().trim().max(60),
+      additionalRequirements: z.string().trim().max(2e3).optional().default("")
+    })
+  }).optional(),
+  technical: z.strictObject({
+    entity: z.literal("technical-services"),
+    services: z.array(
+      z.strictObject({
+        slug: z.string().trim().min(1).max(120),
+        name: z.string().trim().min(1).max(160),
+        scopeDetails: z.string().trim().max(1e3).optional().default("")
+      })
+    ).min(1).max(25),
+    property: z.strictObject({
+      propertyType: z.string().trim().max(80),
+      emirate: z.string().trim().max(80),
+      community: z.string().trim().max(160).optional().default("")
+    }),
+    workType: z.string().trim().max(80),
+    scheduling: z.strictObject({
+      preferredDate: z.string().trim().max(40).optional().default(""),
+      timeSlot: z.string().trim().max(80),
+      siteVisit: z.string().trim().max(40),
+      materialSupply: z.string().trim().max(60),
+      urgency: z.string().trim().max(60)
+    })
+  }).optional(),
+  other: z.strictObject({
+    category: z.string().trim().max(100),
+    preferredEntity: z.string().trim().max(80),
+    subject: z.string().trim().min(2).max(180),
+    description: z.string().trim().min(5).max(4e3),
+    estimatedScale: z.string().trim().max(200).optional().default(""),
+    location: z.string().trim().max(200).optional().default(""),
+    expectedTimeline: z.string().trim().max(120).optional().default("")
+  }).optional(),
+  website: z.string().max(0).optional().default(""),
+  // Honeypot must be empty
+  formStartedAt: z.number().finite()
+}).superRefine((data, ctx) => {
+  if (data.customer.customerType === "Business" && !data.customer.companyName.trim()) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["customer", "companyName"],
+      message: "Company name is required for Business enquiries."
+    });
+  }
+  if (data.requirementType === "minerals" && !data.minerals) {
+    ctx.addIssue({ code: "custom", path: ["minerals"], message: "Minerals details are required." });
+  }
+  if (data.requirementType === "china" && !data.china) {
+    ctx.addIssue({ code: "custom", path: ["china"], message: "China sourcing details are required." });
+  }
+  if (data.requirementType === "technical" && !data.technical) {
+    ctx.addIssue({ code: "custom", path: ["technical"], message: "Technical service details are required." });
+  }
+  if (data.requirementType === "other" && !data.other) {
+    ctx.addIssue({ code: "custom", path: ["other"], message: "Requirement details are required." });
+  }
+});
+
+// server/utils/reference.ts
+import crypto from "node:crypto";
+var UNAMBIGUOUS_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function getDubaiDateStamp(date = /* @__PURE__ */ new Date()) {
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dubai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+  return formatter.format(date).replace(/-/g, "");
+}
+function getDubaiTimestampLabel(date = /* @__PURE__ */ new Date()) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dubai",
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(date) + " GST (Asia/Dubai)";
+}
+function generateReference(kind, date = /* @__PURE__ */ new Date()) {
+  const datePart = getDubaiDateStamp(date);
+  let suffix = "";
+  const bytes = crypto.randomBytes(6);
+  for (let i = 0; i < 6; i += 1) {
+    suffix += UNAMBIGUOUS_ALPHABET[bytes[i] % UNAMBIGUOUS_ALPHABET.length];
+  }
+  return `TAG-${kind}-${datePart}-${suffix}`;
+}
+function escapeHtml(input) {
+  return String(input ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+// server/utils/fileValidator.ts
+import path from "node:path";
+var ALLOWED_EXTENSIONS = /* @__PURE__ */ new Set([
+  ".pdf",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".doc",
+  ".docx",
+  ".xls",
+  ".xlsx"
+]);
+var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+]);
+var MAX_FILES = 5;
+var MAX_TOTAL_BYTES = 25 * 1024 * 1024;
+function getSafeExtension(originalName) {
+  return path.extname(originalName).toLowerCase();
+}
+function sanitizeAttachmentFilename(originalName, index) {
+  const ext = getSafeExtension(originalName);
+  const base = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48) || "attachment";
+  return `${index + 1}_${base}${ext}`;
+}
+function hasValidMagicBytes(buffer, ext) {
+  if (buffer.length < 4) return false;
+  switch (ext) {
+    case ".pdf":
+      return buffer.subarray(0, 4).toString("ascii") === "%PDF";
+    case ".jpg":
+    case ".jpeg":
+      return buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
+    case ".png":
+      return buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71;
+    case ".webp":
+      return buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+    case ".docx":
+    case ".xlsx":
+      return buffer[0] === 80 && buffer[1] === 75 && buffer[2] === 3 && buffer[3] === 4;
+    case ".doc":
+    case ".xls":
+      return buffer.length >= 8 && buffer[0] === 208 && buffer[1] === 207 && buffer[2] === 17 && buffer[3] === 224;
+    default:
+      return false;
+  }
+}
+function validateServerUploadedFile(file, maxFileBytes) {
+  const ext = getSafeExtension(file.originalname);
+  if (!ALLOWED_EXTENSIONS.has(ext)) {
+    return { ok: false, error: `Unsupported file extension: ${ext || "unknown"}` };
+  }
+  if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+    return { ok: false, error: `Unsupported file MIME type: ${file.mimetype}` };
+  }
+  if (file.size > maxFileBytes) {
+    return { ok: false, error: `File "${file.originalname}" exceeds size limit.` };
+  }
+  if (!hasValidMagicBytes(file.buffer, ext)) {
+    return { ok: false, error: `File "${file.originalname}" failed content signature verification.` };
+  }
+  return { ok: true };
+}
+
+// server/services/emailService.ts
+import nodemailer from "nodemailer";
+import { Resend } from "resend";
+function isEmailConfigured() {
+  const provider = (process.env.EMAIL_PROVIDER || "resend").toLowerCase();
+  const recipient = process.env.ENQUIRY_RECIPIENT;
+  const from = process.env.EMAIL_FROM;
+  if (!recipient) {
+    return { configured: false, provider, reason: "ENQUIRY_RECIPIENT is not configured." };
+  }
+  if (!from) {
+    return { configured: false, provider, reason: "EMAIL_FROM is not configured." };
+  }
+  if (provider === "resend") {
+    if (!process.env.RESEND_API_KEY) {
+      return { configured: false, provider, reason: "RESEND_API_KEY is not configured." };
+    }
+    return { configured: true, provider };
+  }
+  if (provider === "smtp" || provider === "brevo") {
+    const host = process.env.SMTP_HOST || (provider === "brevo" ? "smtp-relay.brevo.com" : "");
+    if (!host || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+      return { configured: false, provider, reason: "SMTP credentials are incomplete." };
+    }
+    return { configured: true, provider };
+  }
+  return { configured: false, provider, reason: `Unsupported EMAIL_PROVIDER: ${provider}` };
+}
+async function sendOnce(email) {
+  const status = isEmailConfigured();
+  if (!status.configured) {
+    throw new Error(`EMAIL_NOT_CONFIGURED: ${status.reason}`);
+  }
+  const from = process.env.EMAIL_FROM;
+  if (status.provider === "resend") {
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { error } = await resend.emails.send({
+      from,
+      to: [email.to],
+      replyTo: email.replyTo,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      attachments: email.attachments?.map((a) => ({
+        filename: a.filename,
+        content: a.content
+      }))
+    });
+    if (error) {
+      throw new Error(`RESEND_ERROR: ${error.message}`);
+    }
+    return;
+  }
+  const smtpHost = process.env.SMTP_HOST || (status.provider === "brevo" ? "smtp-relay.brevo.com" : "");
+  const transporter = nodemailer.createTransport({
+    host: smtpHost,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_SECURE === "true",
+    connectionTimeout: 8e3,
+    greetingTimeout: 8e3,
+    socketTimeout: 1e4,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS
+    }
+  });
+  await transporter.sendMail({
+    from,
+    to: email.to,
+    replyTo: email.replyTo,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
+    attachments: email.attachments?.map((a) => ({
+      filename: a.filename,
+      content: a.content,
+      contentType: a.contentType
+    }))
+  });
+}
+async function sendWithRetry(email, attempts = 3) {
+  let lastError;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      await sendOnce(email);
+      return;
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.startsWith("EMAIL_NOT_CONFIGURED") || msg.includes("EAUTH") || msg.includes("535 ") || msg.includes("525 ")) {
+        throw err;
+      }
+      if (i < attempts - 1) {
+        const delayMs = 400 * Math.pow(2, i);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+  throw lastError;
+}
+async function sendSubmissionEmails(internalEmail, ackEmail) {
+  const [internalResult, ackResult] = await Promise.allSettled([
+    sendWithRetry(internalEmail, 3),
+    sendWithRetry(ackEmail, 2)
+  ]);
+  const toReason = (err) => err instanceof Error ? err.message.slice(0, 200) : "Email delivery failed";
+  return {
+    internalSent: internalResult.status === "fulfilled",
+    ackSent: ackResult.status === "fulfilled",
+    internalError: internalResult.status === "rejected" ? toReason(internalResult.reason) : void 0,
+    ackError: ackResult.status === "rejected" ? toReason(ackResult.reason) : void 0
+  };
+}
+
+// server/templates/emailTemplates.ts
+var ENTITY_LABELS = {
+  "global-resources": "Terra Axis Global Resources (UAE)",
+  "gulf-minerals": "Gulf Minerals International Trading LLC (Oman)",
+  "technical-services": "Terra Axis Technical Services (UAE)",
+  recommend: "Recommend the Appropriate Entity",
+  group: "Terra Axis Group"
+};
+function renderShell(title, bodyRowsHtml) {
+  return `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#F6F8F7;font-family:Arial,Helvetica,sans-serif;color:#172227;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F6F8F7;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#FFFFFF;border:1px solid #E1E6E8;border-radius:8px;overflow:hidden;">
+          <tr>
+            <td style="background:#004E54;padding:20px 28px;border-bottom:3px solid #C89211;">
+              <p style="margin:0;font-size:18px;font-weight:700;color:#FFFFFF;">Terra Axis Group</p>
+              <p style="margin:4px 0 0;font-size:12px;color:#EAF2F2;">${escapeHtml(title)}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 28px;font-size:14px;line-height:1.55;color:#172227;">
+              ${bodyRowsHtml}
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#EAF2F2;padding:16px 28px;font-size:12px;color:#33454A;border-top:1px solid #D5E2E2;">
+              Terra Axis Group \xB7 Dubai, United Arab Emirates \xB7 +971 58 642 5788 \xB7 victory@terraaaxisgroup.com
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+function buildInternalContactEmail(reference, payload, fileNames) {
+  const entityLabel = ENTITY_LABELS[payload.businessEntity] || payload.businessEntity;
+  const submittedAt = getDubaiTimestampLabel();
+  const subject = `[Terra Axis Group] New Enquiry | ${payload.enquiryType} | ${reference}`;
+  const html = renderShell(
+    `New Contact Enquiry \u2014 ${reference}`,
+    `<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;">
+      <tr><td style="width:180px;font-weight:700;color:#004E54;">Reference</td><td>${escapeHtml(reference)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Submitted</td><td>${escapeHtml(submittedAt)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Entity</td><td>${escapeHtml(entityLabel)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Enquiry Type</td><td>${escapeHtml(payload.enquiryType)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Full Name</td><td>${escapeHtml(payload.fullName)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Company</td><td>${escapeHtml(payload.companyName || "\u2014")}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Email</td><td>${escapeHtml(payload.email)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Phone</td><td>${escapeHtml(`${payload.dialCode} ${payload.mobile}`)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Country</td><td>${escapeHtml(payload.country)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Subject</td><td>${escapeHtml(payload.subject)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;vertical-align:top;">Message</td><td style="white-space:pre-line;">${escapeHtml(payload.message)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Attachments</td><td>${escapeHtml(fileNames.length ? fileNames.join(", ") : "None")}</td></tr>
+    </table>`
+  );
+  const text = [
+    `Terra Axis Group \u2014 New Contact Enquiry`,
+    `Reference: ${reference}`,
+    `Submitted: ${submittedAt}`,
+    `Entity: ${entityLabel}`,
+    `Enquiry Type: ${payload.enquiryType}`,
+    `Name: ${payload.fullName}`,
+    `Company: ${payload.companyName || "-"}`,
+    `Email: ${payload.email}`,
+    `Phone: ${payload.dialCode} ${payload.mobile}`,
+    `Country: ${payload.country}`,
+    `Subject: ${payload.subject}`,
+    `Message:
+${payload.message}`,
+    `Attachments: ${fileNames.length ? fileNames.join(", ") : "None"}`
+  ].join("\n");
+  return { subject, html, text };
+}
+function buildInternalQuotationEmail(reference, payload, fileNames) {
+  const submittedAt = getDubaiTimestampLabel();
+  const entityKey = payload.requirementType === "technical" ? "technical-services" : payload.minerals?.entity || payload.other?.preferredEntity || "global-resources";
+  const entityLabel = ENTITY_LABELS[entityKey] || entityKey;
+  const focusItem = payload.minerals?.lines[0]?.productName || payload.technical?.services[0]?.name || payload.china?.category || payload.other?.subject || payload.requirementType;
+  const subject = `[Terra Axis Group] New RFQ | ${entityLabel} | ${focusItem} | ${reference}`;
+  const detailsBlock = JSON.stringify(
+    {
+      minerals: payload.minerals,
+      china: payload.china,
+      technical: payload.technical,
+      other: payload.other
+    },
+    null,
+    2
+  );
+  const html = renderShell(
+    `New Quotation Request \u2014 ${reference}`,
+    `<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;">
+      <tr><td style="width:180px;font-weight:700;color:#004E54;">Reference</td><td>${escapeHtml(reference)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Submitted</td><td>${escapeHtml(submittedAt)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Entity</td><td>${escapeHtml(entityLabel)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Requirement Type</td><td>${escapeHtml(payload.requirementType)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Customer Type</td><td>${escapeHtml(payload.customer.customerType)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Full Name</td><td>${escapeHtml(payload.customer.fullName)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Company</td><td>${escapeHtml(payload.customer.companyName || "\u2014")}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Email</td><td>${escapeHtml(payload.customer.email)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Phone</td><td>${escapeHtml(`${payload.customer.dialCode} ${payload.customer.mobile}`)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Location</td><td>${escapeHtml(`${payload.customer.city ? payload.customer.city + ", " : ""}${payload.customer.country}`)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Preferred Contact</td><td>${escapeHtml(payload.customer.preferredContactMethod)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Remarks</td><td>${escapeHtml(payload.customer.remarks || "\u2014")}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Attachments</td><td>${escapeHtml(fileNames.length ? fileNames.join(", ") : "None")}</td></tr>
+    </table>
+    <div style="margin-top:16px;padding:12px;background:#F6F8F7;border:1px solid #E1E6E8;border-radius:6px;">
+      <p style="margin:0 0 8px;font-weight:700;color:#004E54;">Submitted Requirement Details</p>
+      <pre style="margin:0;white-space:pre-wrap;font-family:Courier New,monospace;font-size:12px;color:#172227;">${escapeHtml(detailsBlock)}</pre>
+    </div>`
+  );
+  const text = [
+    `Terra Axis Group \u2014 New Quotation Request`,
+    `Reference: ${reference}`,
+    `Submitted: ${submittedAt}`,
+    `Entity: ${entityLabel}`,
+    `Requirement Type: ${payload.requirementType}`,
+    `Customer: ${payload.customer.fullName} (${payload.customer.customerType})`,
+    `Company: ${payload.customer.companyName || "-"}`,
+    `Email: ${payload.customer.email}`,
+    `Phone: ${payload.customer.dialCode} ${payload.customer.mobile}`,
+    `Preferred Contact: ${payload.customer.preferredContactMethod}`,
+    `Remarks: ${payload.customer.remarks || "-"}`,
+    `Attachments: ${fileNames.length ? fileNames.join(", ") : "None"}`,
+    `
+Details:
+${detailsBlock}`
+  ].join("\n");
+  return { subject, html, text };
+}
+function buildAcknowledgementEmail(options) {
+  const { reference, customerName, summary, isGulfMinerals } = options;
+  const subject = `Thank You for Your Enquiry | Terra Axis Group | ${reference}`;
+  const omanBlock = isGulfMinerals ? `
+Oman Office: Gulf Minerals International Trading LLC, North Al Batinah Governorate, P.O. Box 80, Postal Code 327, Sohar, Sultanate of Oman
+Email: info@gulfminerals.net` : "";
+  const text = `Dear ${customerName},
+
+Thank you for contacting Terra Axis Group. We have received your enquiry and our team will review the submitted requirements. Your enquiry reference number is ${reference}. Please retain this reference for future correspondence. We appreciate the opportunity to assist you.
+
+Summary: ${summary}
+
+Best regards,
+Terra Axis Group
+Dubai, United Arab Emirates
++971 58 642 5788
+victory@terraaaxisgroup.com${omanBlock}`;
+  const html = renderShell(
+    `Enquiry Acknowledgement \u2014 ${reference}`,
+    `<p style="margin:0 0 12px;">Dear ${escapeHtml(customerName)},</p>
+     <p style="margin:0 0 12px;">Thank you for contacting Terra Axis Group. We have received your enquiry and our team will review the submitted requirements. Your enquiry reference number is <strong>${escapeHtml(reference)}</strong>. Please retain this reference for future correspondence. We appreciate the opportunity to assist you.</p>
+     <p style="margin:0 0 16px;padding:12px;background:#F6F8F7;border:1px solid #E1E6E8;border-radius:6px;font-size:13px;"><strong>Summary:</strong> ${escapeHtml(summary)}</p>
+     <p style="margin:0;">Best regards,<br/><strong>Terra Axis Group</strong><br/>Dubai, United Arab Emirates<br/>+971 58 642 5788<br/>victory@terraaaxisgroup.com</p>
+     ${isGulfMinerals ? `<p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #E1E6E8;font-size:13px;color:#33454A;"><strong>Gulf Minerals International Trading LLC</strong><br/>North Al Batinah Governorate, P.O. Box 80, Postal Code 327, Sohar, Sultanate of Oman<br/>info@gulfminerals.net</p>` : ""}`
+  );
+  return { subject, html, text };
+}
+
 // src/config/company.ts
 var GENERATED_MEDIA = {
   heroTrading: "/src/assets/images/hero_trading_1797712824159.jpg",
@@ -285,582 +808,6 @@ var PRODUCT_BY_SLUG = Object.fromEntries(
   PRODUCTS.map((p) => [p.slug, p])
 );
 var CORE_COMMODITIES = PRODUCTS.filter((p) => !p.isCustom);
-
-// server/validations/enquiry.ts
-var requirementTypeValues = REQUIREMENT_TYPES.map((r) => r.id);
-var contactMethodValues = [...CONTACT_METHODS];
-var contactEnquiryValues = [...CONTACT_ENQUIRY_TYPES];
-var contactPayloadSchema = z.strictObject({
-  fullName: z.string().trim().min(2).max(120),
-  companyName: z.string().trim().max(150).optional().default(""),
-  email: z.string().trim().email().max(180),
-  dialCode: z.string().trim().min(1).max(10),
-  mobile: z.string().trim().min(5).max(30),
-  country: z.string().trim().min(2).max(100),
-  businessEntity: z.enum(["global-resources", "gulf-minerals", "technical-services", "group"]),
-  enquiryType: z.enum(contactEnquiryValues),
-  subject: z.string().trim().min(2).max(180),
-  message: z.string().trim().min(5).max(4e3),
-  privacyConsent: z.literal(true),
-  website: z.string().max(0).optional().default(""),
-  // Honeypot must be empty
-  formStartedAt: z.number().finite()
-}).superRefine((data, ctx) => {
-  const { businessEntity, enquiryType, formStartedAt } = data;
-  const technicalServiceEnquiries = ["Technical Services", "General Enquiry"];
-  const mineralEnquiries = [
-    "Mineral and Commodity Trading",
-    "General Enquiry",
-    "Supplier Registration Enquiry",
-    "Existing Order Enquiry"
-  ];
-  if (businessEntity === "technical-services" && !technicalServiceEnquiries.includes(enquiryType)) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["businessEntity"],
-      message: "Terra Axis Technical Services is only appropriate for technical service enquiries."
-    });
-  }
-  if (businessEntity === "gulf-minerals" && !mineralEnquiries.includes(enquiryType)) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["businessEntity"],
-      message: "Gulf Minerals is only appropriate for mineral and commodity trading enquiries."
-    });
-  }
-  if (businessEntity === "global-resources" && enquiryType === "Technical Services") {
-    ctx.addIssue({
-      code: "custom",
-      path: ["businessEntity"],
-      message: "Terra Axis Global Resources is not appropriate for technical service enquiries."
-    });
-  }
-  const now = Date.now();
-  const minTimestamp = 15778368e5;
-  const maxAgeMs = 24 * 60 * 60 * 1e3;
-  if (formStartedAt < minTimestamp) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["formStartedAt"],
-      message: "Invalid form timestamp."
-    });
-  }
-  if (formStartedAt > now) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["formStartedAt"],
-      message: "Invalid form timestamp."
-    });
-  }
-  if (now - formStartedAt > maxAgeMs) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["formStartedAt"],
-      message: "Form has expired. Please refresh and try again."
-    });
-  }
-});
-var mineralLineSchema = z.strictObject({
-  productSlug: z.string().trim().min(1).max(80),
-  productName: z.string().trim().min(1).max(120),
-  customProductName: z.string().trim().max(120).optional().default(""),
-  grade: z.string().trim().max(100),
-  gradeNotes: z.string().trim().max(500).optional().default(""),
-  quantity: z.number().finite().positive().max(1e8),
-  unit: z.string().trim().max(60),
-  packaging: z.string().trim().max(60),
-  purchaseFrequency: z.string().trim().max(60),
-  deliveryTimeline: z.string().trim().max(60),
-  deliveryDate: z.string().trim().max(40).optional().default(""),
-  certificates: z.string().trim().max(60)
-}).superRefine((data, ctx) => {
-  const normalizedSlug = data.productSlug.trim().toLowerCase();
-  if (!PRODUCT_BY_SLUG[normalizedSlug]) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["productSlug"],
-      message: "Invalid product selected."
-    });
-  }
-});
-var chinaLineSchema = z.strictObject({
-  productName: z.string().trim().min(1).max(180),
-  quantity: z.union([z.string(), z.number()]),
-  unit: z.string().trim().max(60),
-  preferredBrand: z.string().trim().max(120).optional().default(""),
-  customisation: z.string().trim().max(40),
-  sampleRequired: z.string().trim().max(40),
-  targetBudget: z.string().trim().max(60).optional().default(""),
-  currency: z.string().trim().max(16).optional().default("USD"),
-  referenceUrl: z.string().trim().max(500).refine((v) => !v || /^https?:\/\/.+/i.test(v), "URL must start with http:// or https://").optional().default("")
-});
-var quotationPayloadSchema = z.strictObject({
-  requirementType: z.enum(requirementTypeValues),
-  customer: z.strictObject({
-    customerType: z.enum(["Business", "Individual"]),
-    fullName: z.string().trim().min(2).max(120),
-    companyName: z.string().trim().max(150).optional().default(""),
-    email: z.string().trim().email().max(180),
-    dialCode: z.string().trim().min(1).max(10),
-    mobile: z.string().trim().min(5).max(30),
-    country: z.string().trim().min(2).max(100),
-    city: z.string().trim().max(100).optional().default(""),
-    preferredContactMethod: z.enum(contactMethodValues),
-    remarks: z.string().trim().max(3e3).optional().default(""),
-    privacyConsent: z.literal(true)
-  }),
-  minerals: z.strictObject({
-    entity: z.enum(["global-resources", "gulf-minerals", "recommend"]),
-    lines: z.array(mineralLineSchema).min(1).max(20),
-    shipping: z.strictObject({
-      destinationCountry: z.string().trim().max(100),
-      destinationCity: z.string().trim().max(120).optional().default(""),
-      destinationPort: z.string().trim().max(120).optional().default(""),
-      preferredOrigin: z.string().trim().max(100),
-      preferredFreight: z.string().trim().max(60),
-      preferredIncoterm: z.string().trim().max(40),
-      namedPlace: z.string().trim().max(120).optional().default("")
-    })
-  }).optional(),
-  china: z.strictObject({
-    category: z.string().trim().max(100),
-    lines: z.array(chinaLineSchema).min(1).max(20),
-    delivery: z.strictObject({
-      destinationCountry: z.string().trim().max(100),
-      destinationCity: z.string().trim().max(120).optional().default(""),
-      preferredFreight: z.string().trim().max(60),
-      requiredDate: z.string().trim().max(40).optional().default(""),
-      purchaseFrequency: z.string().trim().max(60),
-      additionalRequirements: z.string().trim().max(2e3).optional().default("")
-    })
-  }).optional(),
-  technical: z.strictObject({
-    entity: z.literal("technical-services"),
-    services: z.array(
-      z.strictObject({
-        slug: z.string().trim().min(1).max(120),
-        name: z.string().trim().min(1).max(160),
-        scopeDetails: z.string().trim().max(1e3).optional().default("")
-      })
-    ).min(1).max(25),
-    property: z.strictObject({
-      propertyType: z.string().trim().max(80),
-      emirate: z.string().trim().max(80),
-      community: z.string().trim().max(160).optional().default("")
-    }),
-    workType: z.string().trim().max(80),
-    scheduling: z.strictObject({
-      preferredDate: z.string().trim().max(40).optional().default(""),
-      timeSlot: z.string().trim().max(80),
-      siteVisit: z.string().trim().max(40),
-      materialSupply: z.string().trim().max(60),
-      urgency: z.string().trim().max(60)
-    })
-  }).optional(),
-  other: z.strictObject({
-    category: z.string().trim().max(100),
-    preferredEntity: z.string().trim().max(80),
-    subject: z.string().trim().min(2).max(180),
-    description: z.string().trim().min(5).max(4e3),
-    estimatedScale: z.string().trim().max(200).optional().default(""),
-    location: z.string().trim().max(200).optional().default(""),
-    expectedTimeline: z.string().trim().max(120).optional().default("")
-  }).optional(),
-  website: z.string().max(0).optional().default(""),
-  // Honeypot must be empty
-  formStartedAt: z.number().finite()
-}).superRefine((data, ctx) => {
-  if (data.customer.customerType === "Business" && !data.customer.companyName.trim()) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["customer", "companyName"],
-      message: "Company name is required for Business enquiries."
-    });
-  }
-  if (data.requirementType === "minerals" && !data.minerals) {
-    ctx.addIssue({ code: "custom", path: ["minerals"], message: "Minerals details are required." });
-  }
-  if (data.requirementType === "china" && !data.china) {
-    ctx.addIssue({ code: "custom", path: ["china"], message: "China sourcing details are required." });
-  }
-  if (data.requirementType === "technical" && !data.technical) {
-    ctx.addIssue({ code: "custom", path: ["technical"], message: "Technical service details are required." });
-  }
-  if (data.requirementType === "other" && !data.other) {
-    ctx.addIssue({ code: "custom", path: ["other"], message: "Requirement details are required." });
-  }
-  const now = Date.now();
-  const minTimestamp = 15778368e5;
-  const maxAgeMs = 24 * 60 * 60 * 1e3;
-  if (data.formStartedAt < minTimestamp) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["formStartedAt"],
-      message: "Invalid form timestamp."
-    });
-  }
-  if (data.formStartedAt > now) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["formStartedAt"],
-      message: "Invalid form timestamp."
-    });
-  }
-  if (now - data.formStartedAt > maxAgeMs) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["formStartedAt"],
-      message: "Form has expired. Please refresh and try again."
-    });
-  }
-});
-
-// server/utils/reference.ts
-import crypto from "node:crypto";
-var UNAMBIGUOUS_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-function getDubaiDateStamp(date = /* @__PURE__ */ new Date()) {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Dubai",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  });
-  return formatter.format(date).replace(/-/g, "");
-}
-function getDubaiTimestampLabel(date = /* @__PURE__ */ new Date()) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Dubai",
-    dateStyle: "medium",
-    timeStyle: "short"
-  }).format(date) + " GST (Asia/Dubai)";
-}
-function generateReference(kind, date = /* @__PURE__ */ new Date()) {
-  const datePart = getDubaiDateStamp(date);
-  let suffix = "";
-  const alphabetLength = UNAMBIGUOUS_ALPHABET.length;
-  for (let i = 0; i < 6; i += 1) {
-    const randomIndex = crypto.randomInt(0, alphabetLength);
-    suffix += UNAMBIGUOUS_ALPHABET[randomIndex];
-  }
-  return `TAG-${kind}-${datePart}-${suffix}`;
-}
-function escapeHtml(input) {
-  return String(input ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
-// server/utils/fileValidator.ts
-import path from "node:path";
-var ALLOWED_EXTENSIONS = new Set(UPLOAD_LIMITS.allowedExtensions);
-var ALLOWED_MIME_TYPES = new Set(UPLOAD_LIMITS.allowedMimeTypes);
-var MAX_FILES = UPLOAD_LIMITS.maxFiles;
-var MAX_TOTAL_BYTES = UPLOAD_LIMITS.maxTotalBytes;
-function getSafeExtension(originalName) {
-  return path.extname(originalName).toLowerCase();
-}
-function sanitizeAttachmentFilename(originalName, index) {
-  const ext = getSafeExtension(originalName);
-  const base = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48) || "attachment";
-  return `${index + 1}_${base}${ext}`;
-}
-function hasValidMagicBytes(buffer, ext) {
-  if (buffer.length < 4) return false;
-  switch (ext) {
-    case ".pdf":
-      return buffer.subarray(0, 4).toString("ascii") === "%PDF";
-    case ".jpg":
-    case ".jpeg":
-      return buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255;
-    case ".png":
-      return buffer[0] === 137 && buffer[1] === 80 && buffer[2] === 78 && buffer[3] === 71;
-    case ".webp":
-      return buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
-    case ".docx":
-    case ".xlsx":
-      return buffer[0] === 80 && buffer[1] === 75 && buffer[2] === 3 && buffer[3] === 4;
-    case ".doc":
-    case ".xls":
-      return buffer.length >= 8 && buffer[0] === 208 && buffer[1] === 207 && buffer[2] === 17 && buffer[3] === 224;
-    default:
-      return false;
-  }
-}
-function validateServerUploadedFile(file, maxFileBytes) {
-  const ext = getSafeExtension(file.originalname);
-  if (!ALLOWED_EXTENSIONS.has(ext)) {
-    return { ok: false, error: `Unsupported file extension: ${ext || "unknown"}` };
-  }
-  if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
-    return { ok: false, error: `Unsupported file MIME type: ${file.mimetype}` };
-  }
-  if (file.size > maxFileBytes) {
-    return { ok: false, error: `File "${file.originalname}" exceeds size limit.` };
-  }
-  if (!hasValidMagicBytes(file.buffer, ext)) {
-    return { ok: false, error: `File "${file.originalname}" failed content signature verification.` };
-  }
-  return { ok: true };
-}
-
-// server/services/emailService.ts
-import nodemailer from "nodemailer";
-import { Resend } from "resend";
-function isEmailConfigured() {
-  const provider = (process.env.EMAIL_PROVIDER || "resend").toLowerCase();
-  const recipient = process.env.ENQUIRY_RECIPIENT;
-  const from = process.env.EMAIL_FROM;
-  if (!recipient) {
-    return { configured: false, provider, reason: "ENQUIRY_RECIPIENT is not configured." };
-  }
-  if (!from) {
-    return { configured: false, provider, reason: "EMAIL_FROM is not configured." };
-  }
-  if (provider === "resend") {
-    if (!process.env.RESEND_API_KEY) {
-      return { configured: false, provider, reason: "RESEND_API_KEY is not configured." };
-    }
-    return { configured: true, provider };
-  }
-  if (provider === "smtp" || provider === "brevo") {
-    const host = process.env.SMTP_HOST || (provider === "brevo" ? "smtp-relay.brevo.com" : "");
-    if (!host || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-      return { configured: false, provider, reason: "SMTP credentials are incomplete." };
-    }
-    return { configured: true, provider };
-  }
-  return { configured: false, provider, reason: `Unsupported EMAIL_PROVIDER: ${provider}` };
-}
-async function sendOnce(email) {
-  const status = isEmailConfigured();
-  if (!status.configured) {
-    throw new Error(`EMAIL_NOT_CONFIGURED: ${status.reason}`);
-  }
-  const from = process.env.EMAIL_FROM;
-  if (status.provider === "resend") {
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const { error } = await resend.emails.send({
-      from,
-      to: [email.to],
-      replyTo: email.replyTo,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-      attachments: email.attachments?.map((a) => ({
-        filename: a.filename,
-        content: a.content
-      }))
-    });
-    if (error) {
-      throw new Error(`RESEND_ERROR: ${error.message}`);
-    }
-    return;
-  }
-  const smtpHost = process.env.SMTP_HOST || (status.provider === "brevo" ? "smtp-relay.brevo.com" : "");
-  const transporter = nodemailer.createTransport({
-    host: smtpHost,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === "true",
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
-    }
-  });
-  await transporter.sendMail({
-    from,
-    to: email.to,
-    replyTo: email.replyTo,
-    subject: email.subject,
-    html: email.html,
-    text: email.text,
-    attachments: email.attachments?.map((a) => ({
-      filename: a.filename,
-      content: a.content,
-      contentType: a.contentType
-    }))
-  });
-}
-async function sendWithRetry(email, attempts = 3) {
-  let lastError;
-  for (let i = 0; i < attempts; i += 1) {
-    try {
-      await sendOnce(email);
-      return;
-    } catch (err) {
-      lastError = err;
-      const msg = err instanceof Error ? err.message : "";
-      if (msg.startsWith("EMAIL_NOT_CONFIGURED")) {
-        throw err;
-      }
-      if (i < attempts - 1) {
-        const delayMs = 400 * Math.pow(2, i);
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
-      }
-    }
-  }
-  throw lastError;
-}
-
-// server/templates/emailTemplates.ts
-var ENTITY_LABELS = {
-  "global-resources": "Terra Axis Global Resources (UAE)",
-  "gulf-minerals": "Gulf Minerals International Trading LLC (Oman)",
-  "technical-services": "Terra Axis Technical Services (UAE)",
-  recommend: "Recommend the Appropriate Entity",
-  group: "Terra Axis Group"
-};
-function renderShell(title, bodyRowsHtml) {
-  return `<!doctype html>
-<html lang="en">
-<body style="margin:0;padding:0;background:#F6F8F7;font-family:Arial,Helvetica,sans-serif;color:#172227;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F6F8F7;padding:24px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background:#FFFFFF;border:1px solid #E1E6E8;border-radius:8px;overflow:hidden;">
-          <tr>
-            <td style="background:#004E54;padding:20px 28px;border-bottom:3px solid #C89211;">
-              <p style="margin:0;font-size:18px;font-weight:700;color:#FFFFFF;">Terra Axis Group</p>
-              <p style="margin:4px 0 0;font-size:12px;color:#EAF2F2;">${escapeHtml(title)}</p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:24px 28px;font-size:14px;line-height:1.55;color:#172227;">
-              ${bodyRowsHtml}
-            </td>
-          </tr>
-          <tr>
-            <td style="background:#EAF2F2;padding:16px 28px;font-size:12px;color:#33454A;border-top:1px solid #D5E2E2;">
-              Terra Axis Group \xB7 Dubai, United Arab Emirates \xB7 +971 58 642 5788 \xB7 victory@terraaaxisgroup.com
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-}
-function buildInternalContactEmail(reference, payload, fileNames) {
-  const entityLabel = ENTITY_LABELS[payload.businessEntity] || payload.businessEntity;
-  const submittedAt = getDubaiTimestampLabel();
-  const subject = `[Terra Axis Group] New Enquiry | ${payload.enquiryType} | ${reference}`;
-  const html = renderShell(
-    `New Contact Enquiry \u2014 ${reference}`,
-    `<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;">
-      <tr><td style="width:180px;font-weight:700;color:#004E54;">Reference</td><td>${escapeHtml(reference)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Submitted</td><td>${escapeHtml(submittedAt)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Entity</td><td>${escapeHtml(entityLabel)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Enquiry Type</td><td>${escapeHtml(payload.enquiryType)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Full Name</td><td>${escapeHtml(payload.fullName)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Company</td><td>${escapeHtml(payload.companyName || "\u2014")}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Email</td><td>${escapeHtml(payload.email)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Phone</td><td>${escapeHtml(`${payload.dialCode} ${payload.mobile}`)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Country</td><td>${escapeHtml(payload.country)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Subject</td><td>${escapeHtml(payload.subject)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;vertical-align:top;">Message</td><td style="white-space:pre-line;">${escapeHtml(payload.message)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Attachments</td><td>${escapeHtml(fileNames.length ? fileNames.join(", ") : "None")}</td></tr>
-    </table>`
-  );
-  const text = [
-    `Terra Axis Group \u2014 New Contact Enquiry`,
-    `Reference: ${reference}`,
-    `Submitted: ${submittedAt}`,
-    `Entity: ${entityLabel}`,
-    `Enquiry Type: ${payload.enquiryType}`,
-    `Name: ${payload.fullName}`,
-    `Company: ${payload.companyName || "-"}`,
-    `Email: ${payload.email}`,
-    `Phone: ${payload.dialCode} ${payload.mobile}`,
-    `Country: ${payload.country}`,
-    `Subject: ${payload.subject}`,
-    `Message:
-${payload.message}`,
-    `Attachments: ${fileNames.length ? fileNames.join(", ") : "None"}`
-  ].join("\n");
-  return { subject, html, text };
-}
-function buildInternalQuotationEmail(reference, payload, fileNames) {
-  const submittedAt = getDubaiTimestampLabel();
-  const entityKey = payload.requirementType === "technical" ? "technical-services" : payload.minerals?.entity || payload.other?.preferredEntity || "global-resources";
-  const entityLabel = ENTITY_LABELS[entityKey] || entityKey;
-  const focusItem = payload.minerals?.lines[0]?.productName || payload.technical?.services[0]?.name || payload.china?.category || payload.other?.subject || payload.requirementType;
-  const subject = `[Terra Axis Group] New RFQ | ${entityLabel} | ${focusItem} | ${reference}`;
-  const detailsBlock = JSON.stringify(
-    {
-      minerals: payload.minerals,
-      china: payload.china,
-      technical: payload.technical,
-      other: payload.other
-    },
-    null,
-    2
-  );
-  const html = renderShell(
-    `New Quotation Request \u2014 ${reference}`,
-    `<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;">
-      <tr><td style="width:180px;font-weight:700;color:#004E54;">Reference</td><td>${escapeHtml(reference)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Submitted</td><td>${escapeHtml(submittedAt)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Entity</td><td>${escapeHtml(entityLabel)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Requirement Type</td><td>${escapeHtml(payload.requirementType)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Customer Type</td><td>${escapeHtml(payload.customer.customerType)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Full Name</td><td>${escapeHtml(payload.customer.fullName)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Company</td><td>${escapeHtml(payload.customer.companyName || "\u2014")}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Email</td><td>${escapeHtml(payload.customer.email)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Phone</td><td>${escapeHtml(`${payload.customer.dialCode} ${payload.customer.mobile}`)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Location</td><td>${escapeHtml(`${payload.customer.city ? payload.customer.city + ", " : ""}${payload.customer.country}`)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Preferred Contact</td><td>${escapeHtml(payload.customer.preferredContactMethod)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Remarks</td><td>${escapeHtml(payload.customer.remarks || "\u2014")}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Attachments</td><td>${escapeHtml(fileNames.length ? fileNames.join(", ") : "None")}</td></tr>
-    </table>
-    <div style="margin-top:16px;padding:12px;background:#F6F8F7;border:1px solid #E1E6E8;border-radius:6px;">
-      <p style="margin:0 0 8px;font-weight:700;color:#004E54;">Submitted Requirement Details</p>
-      <pre style="margin:0;white-space:pre-wrap;font-family:Courier New,monospace;font-size:12px;color:#172227;">${escapeHtml(detailsBlock)}</pre>
-    </div>`
-  );
-  const text = [
-    `Terra Axis Group \u2014 New Quotation Request`,
-    `Reference: ${reference}`,
-    `Submitted: ${submittedAt}`,
-    `Entity: ${entityLabel}`,
-    `Requirement Type: ${payload.requirementType}`,
-    `Customer: ${payload.customer.fullName} (${payload.customer.customerType})`,
-    `Company: ${payload.customer.companyName || "-"}`,
-    `Email: ${payload.customer.email}`,
-    `Phone: ${payload.customer.dialCode} ${payload.customer.mobile}`,
-    `Preferred Contact: ${payload.customer.preferredContactMethod}`,
-    `Remarks: ${payload.customer.remarks || "-"}`,
-    `Attachments: ${fileNames.length ? fileNames.join(", ") : "None"}`,
-    `
-Details:
-${detailsBlock}`
-  ].join("\n");
-  return { subject, html, text };
-}
-function buildAcknowledgementEmail(options) {
-  const { reference, customerName, summary, isGulfMinerals } = options;
-  const subject = `Thank You for Your Enquiry | Terra Axis Group | ${reference}`;
-  const omanBlock = isGulfMinerals ? `
-Oman Office: Gulf Minerals International Trading LLC, North Al Batinah Governorate, P.O. Box 80, Postal Code 327, Sohar, Sultanate of Oman
-Email: info@gulfminerals.net` : "";
-  const text = `Dear ${customerName},
-
-Thank you for contacting Terra Axis Group. We have received your enquiry and our team will review the submitted requirements. Your enquiry reference number is ${reference}. Please retain this reference for future correspondence. We appreciate the opportunity to assist you.
-
-Summary: ${summary}
-
-Best regards,
-Terra Axis Group
-Dubai, United Arab Emirates
-+971 58 642 5788
-victory@terraaaxisgroup.com${omanBlock}`;
-  const html = renderShell(
-    `Enquiry Acknowledgement \u2014 ${reference}`,
-    `<p style="margin:0 0 12px;">Dear ${escapeHtml(customerName)},</p>
-     <p style="margin:0 0 12px;">Thank you for contacting Terra Axis Group. We have received your enquiry and our team will review the submitted requirements. Your enquiry reference number is <strong>${escapeHtml(reference)}</strong>. Please retain this reference for future correspondence. We appreciate the opportunity to assist you.</p>
-     <p style="margin:0 0 16px;padding:12px;background:#F6F8F7;border:1px solid #E1E6E8;border-radius:6px;font-size:13px;"><strong>Summary:</strong> ${escapeHtml(summary)}</p>
-     <p style="margin:0;">Best regards,<br/><strong>Terra Axis Group</strong><br/>Dubai, United Arab Emirates<br/>+971 58 642 5788<br/>victory@terraaaxisgroup.com</p>
-     ${isGulfMinerals ? `<p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #E1E6E8;font-size:13px;color:#33454A;"><strong>Gulf Minerals International Trading LLC</strong><br/>North Al Batinah Governorate, P.O. Box 80, Postal Code 327, Sohar, Sultanate of Oman<br/>info@gulfminerals.net</p>` : ""}`
-  );
-  return { subject, html, text };
-}
 
 // src/data/services.ts
 var SERVICE_CATEGORY_MEDIA = {
@@ -1165,89 +1112,11 @@ var SERVICE_BY_SLUG = Object.fromEntries(
   TECHNICAL_SERVICES.map((s) => [s.slug, s])
 );
 
-// server/services/databaseService.ts
-import pg from "pg";
-var { Pool } = pg;
-var pool = null;
-var dbEnabled = false;
-function getPool() {
-  if (!pool) {
-    const databaseUrl = process.env.DATABASE_URL;
-    if (!databaseUrl) {
-      dbEnabled = false;
-      throw new Error("DATABASE_URL environment variable is not configured");
-    }
-    const requiresSsl = process.env.NODE_ENV === "production" || databaseUrl.includes("sslmode=require") || databaseUrl.includes("neon.tech");
-    pool = new Pool({
-      connectionString: databaseUrl,
-      ssl: requiresSsl ? { rejectUnauthorized: false } : false
-    });
-    dbEnabled = true;
-  }
-  return pool;
-}
-async function initDatabase() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    console.log("DATABASE_URL not configured - enquiries will not be persisted");
-    return;
-  }
-  const client = getPool();
-  await client.query(`
-    CREATE TABLE IF NOT EXISTS enquiries (
-      id SERIAL PRIMARY KEY,
-      reference TEXT NOT NULL UNIQUE,
-      kind TEXT NOT NULL CHECK(kind IN ('contact', 'quotation')),
-      payload JSONB NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'sent', 'failed')),
-      error_message TEXT,
-      created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-      updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_reference ON enquiries(reference);
-    CREATE INDEX IF NOT EXISTS idx_status ON enquiries(status);
-    CREATE INDEX IF NOT EXISTS idx_created_at ON enquiries(created_at DESC);
-  `);
-}
-async function saveEnquiry(reference, kind, payload) {
-  if (!process.env.DATABASE_URL) {
-    return {
-      id: 0,
-      reference,
-      kind,
-      payload: JSON.stringify(payload),
-      status: "pending",
-      error_message: null,
-      created_at: /* @__PURE__ */ new Date(),
-      updated_at: /* @__PURE__ */ new Date()
-    };
-  }
-  const client = getPool();
-  const result = await client.query(
-    `INSERT INTO enquiries (reference, kind, payload, status, created_at, updated_at)
-     VALUES ($1, $2, $3, 'pending', NOW(), NOW())
-     RETURNING *`,
-    [reference, kind, JSON.stringify(payload)]
-  );
-  return result.rows[0];
-}
-async function updateEnquiryStatus(reference, status, errorMessage = null) {
-  if (!process.env.DATABASE_URL) return;
-  const client = getPool();
-  await client.query(
-    `UPDATE enquiries
-     SET status = $1, error_message = $2, updated_at = NOW()
-     WHERE reference = $3`,
-    [status, errorMessage, reference]
-  );
-}
-
 // server.ts
 var isProd = process.env.NODE_ENV === "production";
-var PORT = Number(process.env.PORT || (isProd ? 8080 : 3002));
-var MAX_FILE_BYTES = UPLOAD_LIMITS.maxFileSizeBytes;
-var MAX_UPLOAD_SIZE_MB = Math.round(MAX_FILE_BYTES / (1024 * 1024));
+var PORT = Number(process.env.PORT || (isProd ? 8080 : 3e3));
+var MAX_UPLOAD_SIZE_MB = Number(process.env.MAX_UPLOAD_SIZE_MB || 10);
+var MAX_FILE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
 var MIN_FORM_TIME_MS = 1200;
 var app = express();
 app.set("trust proxy", 1);
@@ -1446,55 +1315,65 @@ function handleMultipartSubmission(kind) {
       const reference = generateReference(kind === "quotation" ? "RFQ" : "ENQ");
       const recipient = process.env.ENQUIRY_RECIPIENT;
       const fileNames = safeAttachments.map((a) => a.filename);
-      try {
-        await saveEnquiry(reference, kind, rawPayload);
-      } catch (dbError) {
-        logStructured({
-          route: req.path,
+      let internalEmail;
+      let ackEmail;
+      if (kind === "contact") {
+        const data = parsed.data;
+        const internal = buildInternalContactEmail(reference, data, fileNames);
+        const ack = buildAcknowledgementEmail({
           reference,
-          status: 500,
-          durationMs: Date.now() - start,
-          note: "database-save-failed"
+          customerName: data.fullName,
+          summary: `${data.enquiryType} \u2014 ${data.subject}`,
+          isGulfMinerals: data.businessEntity === "gulf-minerals"
         });
-        return res.status(500).json({
-          ok: false,
-          code: "DATABASE_ERROR",
-          message: "Unable to save your enquiry. Please try again or contact us directly."
+        internalEmail = {
+          to: recipient,
+          replyTo: data.email,
+          subject: internal.subject,
+          html: internal.html,
+          text: internal.text,
+          attachments: safeAttachments
+        };
+        ackEmail = {
+          to: data.email,
+          replyTo: recipient,
+          subject: ack.subject,
+          html: ack.html,
+          text: ack.text
+        };
+      } else {
+        const data = parsed.data;
+        const internal = buildInternalQuotationEmail(reference, data, fileNames);
+        const ack = buildAcknowledgementEmail({
+          reference,
+          customerName: data.customer.fullName,
+          summary: `Quotation request (${data.requirementType})`,
+          isGulfMinerals: data.minerals?.entity === "gulf-minerals"
         });
+        internalEmail = {
+          to: recipient,
+          replyTo: data.customer.email,
+          subject: internal.subject,
+          html: internal.html,
+          text: internal.text,
+          attachments: safeAttachments
+        };
+        ackEmail = {
+          to: data.customer.email,
+          replyTo: recipient,
+          subject: ack.subject,
+          html: ack.html,
+          text: ack.text
+        };
       }
-      try {
-        if (kind === "contact") {
-          const data = parsed.data;
-          const internal = buildInternalContactEmail(reference, data, fileNames);
-          await sendWithRetry({
-            to: recipient,
-            replyTo: data.email,
-            subject: internal.subject,
-            html: internal.html,
-            text: internal.text,
-            attachments: safeAttachments
-          });
-        } else {
-          const data = parsed.data;
-          const internal = buildInternalQuotationEmail(reference, data, fileNames);
-          await sendWithRetry({
-            to: recipient,
-            replyTo: data.customer.email,
-            subject: internal.subject,
-            html: internal.html,
-            text: internal.text,
-            attachments: safeAttachments
-          });
-        }
-        await updateEnquiryStatus(reference, "sent");
-      } catch {
-        await updateEnquiryStatus(reference, "failed", "Email delivery failed");
+      const delivery = await sendSubmissionEmails(internalEmail, ackEmail);
+      if (!delivery.internalSent) {
         logStructured({
           route: req.path,
           reference,
           status: 502,
           durationMs: Date.now() - start,
-          note: "internal-email-failed"
+          note: `internal-email-failed: ${delivery.internalError || "unknown"}`
         });
         return res.status(502).json({
           ok: false,
@@ -1502,46 +1381,7 @@ function handleMultipartSubmission(kind) {
           message: "We could not deliver your request at this time. Your entered details have been kept \u2014 please retry."
         });
       }
-      let ackSent = true;
-      try {
-        if (kind === "contact") {
-          const data = parsed.data;
-          const ack = buildAcknowledgementEmail({
-            reference,
-            customerName: data.fullName,
-            summary: `${data.enquiryType} \u2014 ${data.subject}`,
-            isGulfMinerals: data.businessEntity === "gulf-minerals"
-          });
-          await sendWithRetry(
-            {
-              to: data.email,
-              subject: ack.subject,
-              html: ack.html,
-              text: ack.text
-            },
-            2
-          );
-        } else {
-          const data = parsed.data;
-          const ack = buildAcknowledgementEmail({
-            reference,
-            customerName: data.customer.fullName,
-            summary: `Quotation request (${data.requirementType})`,
-            isGulfMinerals: data.minerals?.entity === "gulf-minerals"
-          });
-          await sendWithRetry(
-            {
-              to: data.customer.email,
-              subject: ack.subject,
-              html: ack.html,
-              text: ack.text
-            },
-            2
-          );
-        }
-      } catch {
-        ackSent = false;
-      }
+      const ackSent = delivery.ackSent;
       const body = { ok: true, reference, ackSent };
       if (idemKey) {
         idempotencyStore.set(idemKey, { createdAt: Date.now(), status: 200, body });
@@ -1551,7 +1391,7 @@ function handleMultipartSubmission(kind) {
         reference,
         status: 200,
         durationMs: Date.now() - start,
-        note: ackSent ? "ok" : "ack-failed"
+        note: ackSent ? "ok" : `ack-failed: ${delivery.ackError || "unknown"}`
       });
       return res.status(200).json(body);
     }
@@ -1566,6 +1406,9 @@ Allow: /
 Sitemap: ${siteUrl}/sitemap.xml
 `);
 });
+app.get("/gulf-minerals", (_req, res) => {
+  res.redirect(301, "https://gulfminerals.net");
+});
 app.get("/sitemap.xml", (req, res) => {
   const siteUrl = (process.env.SITE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
   const staticRoutes = [
@@ -1573,7 +1416,6 @@ app.get("/sitemap.xml", (req, res) => {
     "/about-us",
     "/businesses",
     "/global-resources",
-    "/gulf-minerals",
     "/technical-services",
     "/china-sourcing",
     "/contact-us",
@@ -1602,10 +1444,6 @@ var ROUTE_META = {
   "/businesses": {
     title: "Our Businesses | Terra Axis Group",
     description: "Compare Terra Axis Global Resources (UAE), Gulf Minerals International Trading LLC (Oman) and Terra Axis Technical Services (UAE)."
-  },
-  "/gulf-minerals": {
-    title: "Gulf Minerals International Trading LLC | Mineral Exporters Sohar Oman",
-    description: "Sohar-based mineral supply and commodity export office in the Sultanate of Oman handling Sulphur, Chrome Ore, Bitumen, Urea, Manganese Ore and Iron Ore enquiries."
   },
   "/global-resources": {
     title: "Terra Axis Global Resources | Mineral Trading & Procurement UAE",
@@ -1673,7 +1511,6 @@ function injectMeta(html, routePath, origin) {
   </head>`);
 }
 async function startServer() {
-  initDatabase();
   if (!isProd) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({

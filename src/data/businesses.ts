@@ -26,7 +26,6 @@ export interface BusinessEntity {
   imageSlot: string;
   quoteQuery: string;
   whatsappContext: 'mineral' | 'technical' | 'general';
-  externalUrl?: string;
 }
 
 export const BUSINESS_ENTITIES: BusinessEntity[] = [
@@ -63,7 +62,7 @@ export const BUSINESS_ENTITIES: BusinessEntity[] = [
   {
     id: 'gulf-minerals',
     slug: 'gulf-minerals',
-    route: '/gulf-minerals',
+    route: 'https://gulfminerals.net',
     name: 'Gulf Minerals International Trading LLC',
     displayName: 'Gulf Minerals',
     country: 'Sultanate of Oman',
@@ -89,7 +88,6 @@ export const BUSINESS_ENTITIES: BusinessEntity[] = [
     imageSlot: 'images/entities/gulf-minerals',
     quoteQuery: '?type=minerals&entity=gulf-minerals',
     whatsappContext: 'mineral',
-    externalUrl: 'https://gulfminerals.net',
   },
   {
     id: 'technical-services',

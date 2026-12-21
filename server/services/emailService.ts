@@ -79,6 +79,9 @@ async function sendOnce(email: OutgoingEmail): Promise<void> {
     host: smtpHost,
     port: Number(process.env.SMTP_PORT || 587),
     secure: process.env.SMTP_SECURE === 'true',
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     auth: {
       user: process.env.SMTP_USER!,
       pass: process.env.SMTP_PASS!,
@@ -112,7 +115,12 @@ export async function sendWithRetry(email: OutgoingEmail, attempts = 3): Promise
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : '';
-      if (msg.startsWith('EMAIL_NOT_CONFIGURED')) {
+      if (
+        msg.startsWith('EMAIL_NOT_CONFIGURED') ||
+        msg.includes('EAUTH') ||
+        msg.includes('535 ') ||
+        msg.includes('525 ')
+      ) {
         throw err;
       }
       if (i < attempts - 1) {
@@ -122,4 +130,36 @@ export async function sendWithRetry(email: OutgoingEmail, attempts = 3): Promise
     }
   }
   throw lastError;
+}
+
+export interface SubmissionEmailResult {
+  internalSent: boolean;
+  ackSent: boolean;
+  internalError?: string;
+  ackError?: string;
+}
+
+/**
+ * Sends the internal notification and customer acknowledgement concurrently
+ * so serverless timeouts do not block the customer confirmation email.
+ */
+export async function sendSubmissionEmails(
+  internalEmail: OutgoingEmail,
+  ackEmail: OutgoingEmail
+): Promise<SubmissionEmailResult> {
+  const [internalResult, ackResult] = await Promise.allSettled([
+    sendWithRetry(internalEmail, 3),
+    sendWithRetry(ackEmail, 2),
+  ]);
+
+  const toReason = (err: unknown) =>
+    err instanceof Error ? err.message.slice(0, 200) : 'Email delivery failed';
+
+  return {
+    internalSent: internalResult.status === 'fulfilled',
+    ackSent: ackResult.status === 'fulfilled',
+    internalError:
+      internalResult.status === 'rejected' ? toReason(internalResult.reason) : undefined,
+    ackError: ackResult.status === 'rejected' ? toReason(ackResult.reason) : undefined,
+  };
 }

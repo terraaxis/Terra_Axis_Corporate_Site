@@ -7,13 +7,13 @@ import {
   validateServerUploadedFile,
 } from '../../server/utils/fileValidator';
 import { UPLOAD_LIMITS } from '../../src/data/quotationOptions';
-import { isEmailConfigured, sendWithRetry } from '../../server/services/emailService';
+import { isEmailConfigured, sendSubmissionEmails } from '../../server/services/emailService';
 import {
   buildAcknowledgementEmail,
   buildInternalContactEmail,
   buildInternalQuotationEmail,
 } from '../../server/templates/emailTemplates';
-import { initDatabase, saveEnquiry, updateEnquiryStatus } from '../../server/services/databaseService';
+import { saveEnquiry, updateEnquiryStatus } from '../../server/services/databaseService';
 
 const MAX_FILE_BYTES = UPLOAD_LIMITS.maxFileSizeBytes;
 const MAX_UPLOAD_SIZE_MB = Math.round(MAX_FILE_BYTES / (1024 * 1024));
@@ -175,39 +175,73 @@ export async function handleSubmission(
     };
   }
 
-  try {
-    if (kind === 'contact') {
-      const data = parsed.data as ReturnType<typeof contactPayloadSchema.parse>;
-      const internal = buildInternalContactEmail(reference, data, fileNames);
-      await sendWithRetry({
-        to: recipient,
-        replyTo: data.email,
-        subject: internal.subject,
-        html: internal.html,
-        text: internal.text,
-        attachments: safeAttachments,
-      });
-    } else {
-      const data = parsed.data as ReturnType<typeof quotationPayloadSchema.parse>;
-      const internal = buildInternalQuotationEmail(reference, data, fileNames);
-      await sendWithRetry({
-        to: recipient,
-        replyTo: data.customer.email,
-        subject: internal.subject,
-        html: internal.html,
-        text: internal.text,
-        attachments: safeAttachments,
-      });
+  let internalEmail;
+  let ackEmail;
+
+  if (kind === 'contact') {
+    const data = parsed.data as ReturnType<typeof contactPayloadSchema.parse>;
+    const internal = buildInternalContactEmail(reference, data, fileNames);
+    const ack = buildAcknowledgementEmail({
+      reference,
+      customerName: data.fullName,
+      summary: `${data.enquiryType} — ${data.subject}`,
+      isGulfMinerals: data.businessEntity === 'gulf-minerals',
+    });
+    internalEmail = {
+      to: recipient,
+      replyTo: data.email,
+      subject: internal.subject,
+      html: internal.html,
+      text: internal.text,
+      attachments: safeAttachments,
+    };
+    ackEmail = {
+      to: data.email,
+      replyTo: recipient,
+      subject: ack.subject,
+      html: ack.html,
+      text: ack.text,
+    };
+  } else {
+    const data = parsed.data as ReturnType<typeof quotationPayloadSchema.parse>;
+    const internal = buildInternalQuotationEmail(reference, data, fileNames);
+    const ack = buildAcknowledgementEmail({
+      reference,
+      customerName: data.customer.fullName,
+      summary: `Quotation request (${data.requirementType})`,
+      isGulfMinerals: data.minerals?.entity === 'gulf-minerals',
+    });
+    internalEmail = {
+      to: recipient,
+      replyTo: data.customer.email,
+      subject: internal.subject,
+      html: internal.html,
+      text: internal.text,
+      attachments: safeAttachments,
+    };
+    ackEmail = {
+      to: data.customer.email,
+      replyTo: recipient,
+      subject: ack.subject,
+      html: ack.html,
+      text: ack.text,
+    };
+  }
+
+  const delivery = await sendSubmissionEmails(internalEmail, ackEmail);
+
+  if (!delivery.internalSent) {
+    try {
+      await updateEnquiryStatus(reference, 'failed', delivery.internalError || 'Email delivery failed');
+    } catch {
+      // Ignore secondary DB status update error
     }
-    await updateEnquiryStatus(reference, 'sent');
-  } catch {
-    await updateEnquiryStatus(reference, 'failed', 'Email delivery failed');
     logStructured({
       route: kind === 'contact' ? '/api/contact' : '/api/quotation',
       reference,
       status: 502,
       durationMs: Date.now() - start,
-      note: 'internal-email-failed',
+      note: `internal-email-failed: ${delivery.internalError || 'unknown'}`,
     });
     return {
       status: 502,
@@ -220,47 +254,13 @@ export async function handleSubmission(
     };
   }
 
-  let ackSent = true;
   try {
-    if (kind === 'contact') {
-      const data = parsed.data as ReturnType<typeof contactPayloadSchema.parse>;
-      const ack = buildAcknowledgementEmail({
-        reference,
-        customerName: data.fullName,
-        summary: `${data.enquiryType} — ${data.subject}`,
-        isGulfMinerals: data.businessEntity === 'gulf-minerals',
-      });
-      await sendWithRetry(
-        {
-          to: data.email,
-          subject: ack.subject,
-          html: ack.html,
-          text: ack.text,
-        },
-        2
-      );
-    } else {
-      const data = parsed.data as ReturnType<typeof quotationPayloadSchema.parse>;
-      const ack = buildAcknowledgementEmail({
-        reference,
-        customerName: data.customer.fullName,
-        summary: `Quotation request (${data.requirementType})`,
-        isGulfMinerals: data.minerals?.entity === 'gulf-minerals',
-      });
-      await sendWithRetry(
-        {
-          to: data.customer.email,
-          subject: ack.subject,
-          html: ack.html,
-          text: ack.text,
-        },
-        2
-      );
-    }
+    await updateEnquiryStatus(reference, 'sent');
   } catch {
-    ackSent = false;
+    // Non-fatal: internal email was already delivered
   }
 
+  const ackSent = delivery.ackSent;
   const body = { ok: true, reference, ackSent };
   if (idemKey) {
     idempotencyStore.set(idemKey, { createdAt: Date.now(), status: 200, body });
@@ -270,7 +270,7 @@ export async function handleSubmission(
     reference,
     status: 200,
     durationMs: Date.now() - start,
-    note: ackSent ? 'ok' : 'ack-failed',
+    note: ackSent ? 'ok' : `ack-failed: ${delivery.ackError || 'unknown'}`,
   });
   return { status: 200, body };
 }

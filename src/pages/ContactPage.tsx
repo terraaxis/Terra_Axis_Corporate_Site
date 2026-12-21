@@ -57,6 +57,22 @@ export function ContactPage() {
       setValidationError('Please complete all required fields marked with *.');
       return;
     }
+    if (fullName.trim().length < 2) {
+      setValidationError('Full name must be at least 2 characters.');
+      return;
+    }
+    if (mobile.trim().length < 5) {
+      setValidationError('Please enter a valid mobile or telephone number (at least 5 characters).');
+      return;
+    }
+    if (subject.trim().length < 2) {
+      setValidationError('Subject must be at least 2 characters.');
+      return;
+    }
+    if (message.trim().length < 5) {
+      setValidationError('Message must be at least 5 characters.');
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setValidationError('Please enter a valid email address.');
       return;
@@ -321,6 +337,13 @@ export function ContactPage() {
                     >
                       <p className="font-semibold">Submission failed ({result.code})</p>
                       <p className="mt-1">{result.message}</p>
+                      {result.fieldErrors && Object.keys(result.fieldErrors).length > 0 && (
+                        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
+                          {Object.entries(result.fieldErrors).map(([field, msg]) => (
+                            <li key={field}>{msg}</li>
+                          ))}
+                        </ul>
+                      )}
                       <button
                         type="submit"
                         disabled={submitting}
