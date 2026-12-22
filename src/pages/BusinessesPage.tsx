@@ -127,9 +127,9 @@ export function BusinessesPage() {
                 </tr>
                 <tr>
                   <th className="px-5 py-3.5 font-semibold text-[#172227]">Enquiry Channel</th>
-                  <td className="px-5 py-3.5">victory@terraaaxisgroup.com</td>
+                  <td className="px-5 py-3.5">admin@terraaaxisgroup.com</td>
                   <td className="px-5 py-3.5">info@gulfminerals.net</td>
-                  <td className="px-5 py-3.5">victory@terraaaxisgroup.com</td>
+                  <td className="px-5 py-3.5">admin@terraaaxisgroup.com</td>
                 </tr>
               </tbody>
             </table>

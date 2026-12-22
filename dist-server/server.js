@@ -454,7 +454,7 @@ function renderShell(title, bodyRowsHtml) {
           </tr>
           <tr>
             <td style="background:#EAF2F2;padding:16px 28px;font-size:12px;color:#33454A;border-top:1px solid #D5E2E2;">
-              Terra Axis Group \xB7 Dubai, United Arab Emirates \xB7 +971 58 642 5788 \xB7 victory@terraaaxisgroup.com
+              Terra Axis Group \xB7 Dubai, United Arab Emirates \xB7 +971 58 642 5788 \xB7 admin@terraaaxisgroup.com
             </td>
           </tr>
         </table>
@@ -576,13 +576,13 @@ Best regards,
 Terra Axis Group
 Dubai, United Arab Emirates
 +971 58 642 5788
-victory@terraaaxisgroup.com${omanBlock}`;
+admin@terraaaxisgroup.com${omanBlock}`;
   const html = renderShell(
     `Enquiry Acknowledgement \u2014 ${reference}`,
     `<p style="margin:0 0 12px;">Dear ${escapeHtml(customerName)},</p>
      <p style="margin:0 0 12px;">Thank you for contacting Terra Axis Group. We have received your enquiry and our team will review the submitted requirements. Your enquiry reference number is <strong>${escapeHtml(reference)}</strong>. Please retain this reference for future correspondence. We appreciate the opportunity to assist you.</p>
      <p style="margin:0 0 16px;padding:12px;background:#F6F8F7;border:1px solid #E1E6E8;border-radius:6px;font-size:13px;"><strong>Summary:</strong> ${escapeHtml(summary)}</p>
-     <p style="margin:0;">Best regards,<br/><strong>Terra Axis Group</strong><br/>Dubai, United Arab Emirates<br/>+971 58 642 5788<br/>victory@terraaaxisgroup.com</p>
+     <p style="margin:0;">Best regards,<br/><strong>Terra Axis Group</strong><br/>Dubai, United Arab Emirates<br/>+971 58 642 5788<br/>admin@terraaaxisgroup.com</p>
      ${isGulfMinerals ? `<p style="margin:14px 0 0;padding-top:12px;border-top:1px solid #E1E6E8;font-size:13px;color:#33454A;"><strong>Gulf Minerals International Trading LLC</strong><br/>North Al Batinah Governorate, P.O. Box 80, Postal Code 327, Sohar, Sultanate of Oman<br/>info@gulfminerals.net</p>` : ""}`
   );
   return { subject, html, text };
@@ -615,7 +615,7 @@ var COMPANY = {
   shortName: "Terra Axis",
   tagline: "Global Mineral Trading, Procurement & Technical Services",
   headquarters: "Dubai, United Arab Emirates",
-  corporateEmail: "victory@terraaaxisgroup.com",
+  corporateEmail: "admin@terraaaxisgroup.com",
   phoneDisplay: "+971 58 642 5788",
   phoneHref: "tel:+971586425788",
   whatsappBase: "https://wa.me/971586425788",
@@ -635,7 +635,7 @@ var COMPANY = {
         "United Arab Emirates"
       ],
       fullAddress: "Terra Axis Group, C3-09, M-Floor, Residence 1072, Al Muteena, Dubai, United Arab Emirates",
-      email: "victory@terraaaxisgroup.com",
+      email: "admin@terraaaxisgroup.com",
       phoneDisplay: "+971 58 642 5788",
       phoneHref: "tel:+971586425788",
       hasPhone: true,

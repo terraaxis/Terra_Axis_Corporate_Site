@@ -37,7 +37,7 @@ export const COMPANY = {
   shortName: 'Terra Axis',
   tagline: 'Global Mineral Trading, Procurement & Technical Services',
   headquarters: 'Dubai, United Arab Emirates',
-  corporateEmail: 'victory@terraaaxisgroup.com',
+  corporateEmail: 'admin@terraaaxisgroup.com',
   phoneDisplay: '+971 58 642 5788',
   phoneHref: 'tel:+971586425788',
   whatsappBase: 'https://wa.me/971586425788',
@@ -58,7 +58,7 @@ export const COMPANY = {
       ],
       fullAddress:
         'Terra Axis Group, C3-09, M-Floor, Residence 1072, Al Muteena, Dubai, United Arab Emirates',
-      email: 'victory@terraaaxisgroup.com',
+      email: 'admin@terraaaxisgroup.com',
       phoneDisplay: '+971 58 642 5788',
       phoneHref: 'tel:+971586425788',
       hasPhone: true,

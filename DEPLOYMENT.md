@@ -6,7 +6,7 @@ Configure the variables listed in `.env.example` in your hosting platform before
 - `EMAIL_PROVIDER`: `resend` (recommended) or `smtp`
 - `RESEND_API_KEY`: API key from Resend
 - `EMAIL_FROM`: Sender address on your verified corporate domain with SPF, DKIM and DMARC DNS records configured
-- `ENQUIRY_RECIPIENT`: Internal destination mailbox (`victory@terraaaxisgroup.com` by default)
+- `ENQUIRY_RECIPIENT`: Internal destination mailbox (`admin@terraaaxisgroup.com` by default)
 - `SITE_URL`: Canonical public HTTPS URL (used for `sitemap.xml`, `robots.txt` and Open Graph tags)
 - `ALLOWED_ORIGINS`: Comma-separated allowed CORS origins
 
@@ -18,7 +18,7 @@ gcloud run deploy terra-axis-web \
   --source . \
   --region me-central1 \
   --allow-unauthenticated \
-  --set-env-vars NODE_ENV=production,EMAIL_PROVIDER=resend,ENQUIRY_RECIPIENT=victory@terraaaxisgroup.com
+  --set-env-vars NODE_ENV=production,EMAIL_PROVIDER=resend,ENQUIRY_RECIPIENT=admin@terraaaxisgroup.com
 ```
 Set `RESEND_API_KEY`, `EMAIL_FROM` and `SITE_URL` as secrets/env vars in Cloud Run.
 

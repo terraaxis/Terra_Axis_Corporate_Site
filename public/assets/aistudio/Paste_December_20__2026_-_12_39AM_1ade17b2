@@ -12,7 +12,7 @@ A3. Company master data (store in src/config/company.js)
 Item	Value
 Group	Terra Axis Group, Dubai, UAE
 Markets	UAE, Oman, China, South Africa. Supply coverage worldwide
-Corporate email	victory@terraaaxisgroup.com (keep exactly as supplied; one config value, easy to change)
+Corporate email	admin@terraaaxisgroup.com (keep exactly as supplied; one config value, easy to change)
 Telephone and WhatsApp	+971 58 642 5788, WhatsApp base https://wa.me/971586425788
 Oman email	info@gulfminerals.net
 Enquiry recipient	terraaxis.net@gmail.com (server-side configuration only, never in frontend code, page source or public pages)
@@ -217,7 +217,7 @@ GET	/api/ready	Readiness (configuration present and email provider reachable or 
 • Internal email subjects: [Terra Axis Group] New RFQ | Entity | Product or Service | Reference and [Terra Axis Group] New Enquiry | Category | Reference. Reply-To is the customer’s validated email.
 • Branded, table-based, inline-styled HTML email plus a plain-text alternative. Include the light logo, reference, submission date and UAE local time, entity, customer details, selected products or services, quantities, scope, specifications, freight requirements, location, timeline, remarks and attachments (attached files, or a clear list of file names if size limits prevent attaching).
 • Customer acknowledgement, subject Thank You for Your Enquiry | Terra Axis Group | <Reference>:
-Dear [Customer Name], Thank you for contacting Terra Axis Group. We have received your enquiry and our team will review the submitted requirements. Your enquiry reference number is [Reference Number]. Please retain this reference for future correspondence. We appreciate the opportunity to assist you. Best regards, Terra Axis Group, Dubai, United Arab Emirates, +971 58 642 5788, victory@terraaaxisgroup.com
+Dear [Customer Name], Thank you for contacting Terra Axis Group. We have received your enquiry and our team will review the submitted requirements. Your enquiry reference number is [Reference Number]. Please retain this reference for future correspondence. We appreciate the opportunity to assist you. Best regards, Terra Axis Group, Dubai, United Arab Emirates, +971 58 642 5788, admin@terraaaxisgroup.com
 For Gulf Minerals enquiries also include the Oman office address and info@gulfminerals.net, and no Oman telephone number. Include a short summary of the submitted requirement.
 4.4 Security
 Helmet headers; a Content Security Policy compatible with the fonts and assets in use; CORS restricted to ALLOWED_ORIGINS; rate limiting per IP (RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX); honeypot and minimum-time checks; request body and timeout limits; multipart upload limits; file validation by extension, MIME type and magic bytes with safe generated file names; files held in memory or a private temp folder and deleted after sending; HTTPS-ready settings (trust proxy, secure headers); graceful shutdown; no raw server errors to the browser.
