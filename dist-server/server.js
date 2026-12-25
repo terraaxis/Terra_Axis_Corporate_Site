@@ -503,29 +503,164 @@ ${payload.message}`,
   ].join("\n");
   return { subject, html, text };
 }
+var REQUIREMENT_LABELS = {
+  minerals: "Minerals & Commodity Trading",
+  china: "Sourcing on Demand",
+  technical: "Technical Services",
+  other: "Other Business Requirements"
+};
+function formatValue(value) {
+  if (value === void 0 || value === null) return "\u2014";
+  const str = String(value).trim();
+  return str ? str : "\u2014";
+}
+function renderRowsTable(rows) {
+  const trs = rows.map(
+    ([label, value]) => `<tr><td style="width:180px;padding:4px 8px 4px 0;font-weight:700;color:#004E54;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:4px 0;color:#172227;white-space:pre-line;">${escapeHtml(formatValue(value))}</td></tr>`
+  ).join("");
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;font-size:13px;">${trs}</table>`;
+}
+function renderSubSection(title, rows) {
+  return `<div style="margin-top:12px;padding:12px;background:#FFFFFF;border:1px solid #E1E6E8;border-radius:6px;">
+    <p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#004E54;border-bottom:1px solid #EAF2F2;padding-bottom:6px;">${escapeHtml(title)}</p>
+    ${renderRowsTable(rows)}
+  </div>`;
+}
+function formatTextSection(title, rows) {
+  const lines = rows.map(([label, value]) => `  ${label}: ${formatValue(value)}`);
+  return `${title}
+${lines.join("\n")}`;
+}
+function formatRequirementDetails(payload) {
+  const htmlParts = [];
+  const textParts = [];
+  if (payload.minerals) {
+    const { entity, lines, shipping } = payload.minerals;
+    const entityName = ENTITY_LABELS[entity] || entity;
+    htmlParts.push(renderSubSection("Supplying Entity", [["Preferred Entity", entityName]]));
+    textParts.push(formatTextSection("Supplying Entity:", [["Preferred Entity", entityName]]));
+    lines.forEach((line, idx) => {
+      const productLabel = line.customProductName ? `${line.productName} (${line.customProductName})` : line.productName;
+      const gradeLabel = line.gradeNotes ? `${line.grade} \u2014 ${line.gradeNotes}` : line.grade;
+      const timelineLabel = line.deliveryDate ? `${line.deliveryTimeline} (${line.deliveryDate})` : line.deliveryTimeline;
+      const rows = [
+        ["Product", productLabel],
+        ["Grade / Spec", gradeLabel],
+        ["Quantity", `${line.quantity} ${line.unit}`],
+        ["Packaging", line.packaging],
+        ["Frequency", line.purchaseFrequency],
+        ["Delivery Timeline", timelineLabel],
+        ["Certificates", line.certificates]
+      ];
+      const heading = lines.length > 1 ? `Product Line ${idx + 1}` : "Product Details";
+      htmlParts.push(renderSubSection(heading, rows));
+      textParts.push(formatTextSection(`${heading}:`, rows));
+    });
+    const shippingRows = [
+      ["Destination Country", shipping.destinationCountry],
+      ["Destination City", shipping.destinationCity],
+      ["Destination Port", shipping.destinationPort],
+      ["Preferred Origin", shipping.preferredOrigin],
+      ["Preferred Freight", shipping.preferredFreight],
+      ["Preferred Incoterm", shipping.preferredIncoterm],
+      ["Named Place", shipping.namedPlace]
+    ];
+    htmlParts.push(renderSubSection("Shipping & Logistics", shippingRows));
+    textParts.push(formatTextSection("Shipping & Logistics:", shippingRows));
+  }
+  if (payload.china) {
+    const { category, lines, delivery } = payload.china;
+    htmlParts.push(renderSubSection("Sourcing Category", [["Category", category]]));
+    textParts.push(formatTextSection("Sourcing Category:", [["Category", category]]));
+    lines.forEach((line, idx) => {
+      const budgetLabel = line.targetBudget ? `${line.targetBudget} ${line.currency || "USD"}`.trim() : "\u2014";
+      const rows = [
+        ["Product Name", line.productName],
+        ["Quantity", `${line.quantity} ${line.unit}`],
+        ["Preferred Brand", line.preferredBrand],
+        ["Customisation", line.customisation],
+        ["Sample Required", line.sampleRequired],
+        ["Target Budget", budgetLabel],
+        ["Reference URL", line.referenceUrl]
+      ];
+      const heading = lines.length > 1 ? `Product Line ${idx + 1}` : "Product Details";
+      htmlParts.push(renderSubSection(heading, rows));
+      textParts.push(formatTextSection(`${heading}:`, rows));
+    });
+    const deliveryRows = [
+      ["Destination Country", delivery.destinationCountry],
+      ["Destination City", delivery.destinationCity],
+      ["Preferred Freight", delivery.preferredFreight],
+      ["Required Date", delivery.requiredDate],
+      ["Purchase Frequency", delivery.purchaseFrequency],
+      ["Additional Requirements", delivery.additionalRequirements]
+    ];
+    htmlParts.push(renderSubSection("Delivery Details", deliveryRows));
+    textParts.push(formatTextSection("Delivery Details:", deliveryRows));
+  }
+  if (payload.technical) {
+    const { services, property, workType, scheduling } = payload.technical;
+    services.forEach((svc, idx) => {
+      const rows = [
+        ["Service", svc.name],
+        ["Scope Details", svc.scopeDetails]
+      ];
+      const heading = services.length > 1 ? `Requested Service ${idx + 1}` : "Requested Service";
+      htmlParts.push(renderSubSection(heading, rows));
+      textParts.push(formatTextSection(`${heading}:`, rows));
+    });
+    const propertyRows = [
+      ["Property Type", property.propertyType],
+      ["Emirate", property.emirate],
+      ["Community / Area", property.community],
+      ["Work Type", workType]
+    ];
+    htmlParts.push(renderSubSection("Property & Work Type", propertyRows));
+    textParts.push(formatTextSection("Property & Work Type:", propertyRows));
+    const schedulingRows = [
+      ["Preferred Date", scheduling.preferredDate],
+      ["Time Slot", scheduling.timeSlot],
+      ["Site Visit Required", scheduling.siteVisit],
+      ["Material Supply", scheduling.materialSupply],
+      ["Urgency", scheduling.urgency]
+    ];
+    htmlParts.push(renderSubSection("Scheduling & Site Visit", schedulingRows));
+    textParts.push(formatTextSection("Scheduling & Site Visit:", schedulingRows));
+  }
+  if (payload.other) {
+    const { category, preferredEntity, subject, description, estimatedScale, location, expectedTimeline } = payload.other;
+    const rows = [
+      ["Category", category],
+      ["Preferred Entity", ENTITY_LABELS[preferredEntity] || preferredEntity],
+      ["Subject", subject],
+      ["Description", description],
+      ["Estimated Scale", estimatedScale],
+      ["Location", location],
+      ["Expected Timeline", expectedTimeline]
+    ];
+    htmlParts.push(renderSubSection("Requirement Summary", rows));
+    textParts.push(formatTextSection("Requirement Summary:", rows));
+  }
+  return {
+    html: htmlParts.join(""),
+    text: textParts.join("\n\n")
+  };
+}
 function buildInternalQuotationEmail(reference, payload, fileNames) {
   const submittedAt = getDubaiTimestampLabel();
   const entityKey = payload.requirementType === "technical" ? "technical-services" : payload.minerals?.entity || payload.other?.preferredEntity || "global-resources";
   const entityLabel = ENTITY_LABELS[entityKey] || entityKey;
+  const requirementLabel = REQUIREMENT_LABELS[payload.requirementType] || payload.requirementType;
   const focusItem = payload.minerals?.lines[0]?.productName || payload.technical?.services[0]?.name || payload.china?.category || payload.other?.subject || payload.requirementType;
   const subject = `[Terra Axis Group] New RFQ | ${entityLabel} | ${focusItem} | ${reference}`;
-  const detailsBlock = JSON.stringify(
-    {
-      minerals: payload.minerals,
-      china: payload.china,
-      technical: payload.technical,
-      other: payload.other
-    },
-    null,
-    2
-  );
+  const formattedDetails = formatRequirementDetails(payload);
   const html = renderShell(
     `New Quotation Request \u2014 ${reference}`,
     `<table role="presentation" width="100%" cellspacing="0" cellpadding="6" style="border-collapse:collapse;">
       <tr><td style="width:180px;font-weight:700;color:#004E54;">Reference</td><td>${escapeHtml(reference)}</td></tr>
       <tr><td style="font-weight:700;color:#004E54;">Submitted</td><td>${escapeHtml(submittedAt)}</td></tr>
       <tr><td style="font-weight:700;color:#004E54;">Entity</td><td>${escapeHtml(entityLabel)}</td></tr>
-      <tr><td style="font-weight:700;color:#004E54;">Requirement Type</td><td>${escapeHtml(payload.requirementType)}</td></tr>
+      <tr><td style="font-weight:700;color:#004E54;">Requirement Type</td><td>${escapeHtml(requirementLabel)}</td></tr>
       <tr><td style="font-weight:700;color:#004E54;">Customer Type</td><td>${escapeHtml(payload.customer.customerType)}</td></tr>
       <tr><td style="font-weight:700;color:#004E54;">Full Name</td><td>${escapeHtml(payload.customer.fullName)}</td></tr>
       <tr><td style="font-weight:700;color:#004E54;">Company</td><td>${escapeHtml(payload.customer.companyName || "\u2014")}</td></tr>
@@ -537,8 +672,8 @@ function buildInternalQuotationEmail(reference, payload, fileNames) {
       <tr><td style="font-weight:700;color:#004E54;">Attachments</td><td>${escapeHtml(fileNames.length ? fileNames.join(", ") : "None")}</td></tr>
     </table>
     <div style="margin-top:16px;padding:12px;background:#F6F8F7;border:1px solid #E1E6E8;border-radius:6px;">
-      <p style="margin:0 0 8px;font-weight:700;color:#004E54;">Submitted Requirement Details</p>
-      <pre style="margin:0;white-space:pre-wrap;font-family:Courier New,monospace;font-size:12px;color:#172227;">${escapeHtml(detailsBlock)}</pre>
+      <p style="margin:0;font-weight:700;color:#004E54;">Submitted Requirement Details</p>
+      ${formattedDetails.html}
     </div>`
   );
   const text = [
@@ -546,7 +681,7 @@ function buildInternalQuotationEmail(reference, payload, fileNames) {
     `Reference: ${reference}`,
     `Submitted: ${submittedAt}`,
     `Entity: ${entityLabel}`,
-    `Requirement Type: ${payload.requirementType}`,
+    `Requirement Type: ${requirementLabel}`,
     `Customer: ${payload.customer.fullName} (${payload.customer.customerType})`,
     `Company: ${payload.customer.companyName || "-"}`,
     `Email: ${payload.customer.email}`,
@@ -555,8 +690,8 @@ function buildInternalQuotationEmail(reference, payload, fileNames) {
     `Remarks: ${payload.customer.remarks || "-"}`,
     `Attachments: ${fileNames.length ? fileNames.join(", ") : "None"}`,
     `
-Details:
-${detailsBlock}`
+Submitted Requirement Details:
+${formattedDetails.text}`
   ].join("\n");
   return { subject, html, text };
 }
